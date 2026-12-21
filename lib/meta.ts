@@ -20,9 +20,10 @@ export interface Theme {
 export const THEMES: Theme[] = [
   {
     id: "midnight", name: "Midnight Studio", cost: 0, light: false,
-    page: "#0b0a12", ink: "#f2eef8", overlay: "rgba(10,8,18,0.84)",
-    border: "#2c2840", glow: "rgba(120,60,220,0.25)",
-    bgTop: [24, 22, 34], bgBot: [14, 13, 22],
+    // warm umber rather than blue-black: a studio at night, not a terminal
+    page: "#17130f", ink: "#f3ebdd", overlay: "rgba(23,19,15,0.88)",
+    border: "#3b3229", glow: "rgba(0,0,0,0.55)",
+    bgTop: [34, 29, 24], bgBot: [22, 19, 16],
   },
   {
     id: "canvas", name: "White Canvas", cost: 0, light: true,
@@ -176,11 +177,11 @@ export function withScore(
 
 /** Modes shown on the high score board, in order. */
 export const SCORE_TABS: { key: string; label: string }[] = [
-  { key: "classic", label: "CLASSIC" },
-  { key: "levels", label: "LEVELS" },
-  { key: "rush", label: "RUSH" },
-  { key: "zen", label: "ZEN" },
-  { key: "daily", label: "DAILY" },
+  { key: "classic", label: "Classic" },
+  { key: "levels", label: "Levels" },
+  { key: "rush", label: "Rush" },
+  { key: "zen", label: "Zen" },
+  { key: "daily", label: "Daily" },
 ];
 
 const KEY = "paintris-save-v1";

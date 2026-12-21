@@ -123,39 +123,81 @@ export async function createPixiRenderer(
     const pieceGfx = new PIXI.Graphics();
     app.stage.addChild(pieceGfx);
 
-    const drawPiece = (p: PieceDraw | null, t: number) => {
+    const drawPiece = (p: PieceDraw | null, t: number, light: boolean) => {
       pieceGfx.clear();
       if (!p) return;
       const px = p.cell * scale; // block edge in logical pixels
       // Rainbow paint has to look like rainbow while it falls, not a single
       // cycling hue that only becomes a spectrum once it lands.
       const rainbowPiece = p.color === P.Rainbow;
+      // Black paint vanishes on the dark canvases while it falls, so lift it
+      // a little there. Once it lands the gloss shader gives it an edge.
       const hueAt = (bx: number, by: number) =>
-        rainbowPiece ? hexOf(P.Rainbow, t + (bx * 2 + by) * 26, 0) : hexOf(p.color, t, 0);
-      const hex = hueAt(0, 0);
-      const r = Math.max(2, px * 0.13);
+        rainbowPiece ? hexOf(P.Rainbow, t + (bx * 2 + by) * 26, 0)
+        : p.color === P.Black && !light ? 0x55556a
+        : hexOf(p.color, t, 0);
+      const r = Math.max(2, px * 0.22);
+      const has = new Set(p.blocks.map(([bx, by]) => `${bx},${by}`));
+      const at = (bx: number, by: number) => has.has(`${bx},${by}`);
 
+      // One block of the piece, with only its outside corners rounded, so the
+      // piece reads as a single slab of paint rather than four separate tiles.
+      const slab = (bx: number, by: number, X: number, Y: number, seam = 0.6) => {
+        const up = at(bx, by - 1), dn = at(bx, by + 1), lf = at(bx - 1, by), rt = at(bx + 1, by);
+        const tl = up || lf ? 0 : r, tr = up || rt ? 0 : r;
+        const br = dn || rt ? 0 : r, bl = dn || lf ? 0 : r;
+        // overlap seams by a hair so no hairline shows between blocks
+        const o = seam;
+        const x0 = X - (lf ? o : 0), y0 = Y - (up ? o : 0);
+        const x1 = X + px + (rt ? o : 0), y1 = Y + px + (dn ? o : 0);
+        pieceGfx.moveTo(x0 + tl, y0)
+          .lineTo(x1 - tr, y0).arcTo(x1, y0, x1, y0 + tr, tr)
+          .lineTo(x1, y1 - br).arcTo(x1, y1, x1 - br, y1, br)
+          .lineTo(x0 + bl, y1).arcTo(x0, y1, x0, y1 - bl, bl)
+          .lineTo(x0, y0 + tl).arcTo(x0, y0, x0 + tl, y0, tl)
+          .closePath();
+      };
+
+      // landing preview: a faint wash where the piece will set down
       if (p.ghostDy > p.cell) {
-        pieceGfx.lineStyle({ width: Math.max(1.5, px * 0.055), color: hex, alpha: 0.5 });
         for (const [bx, by] of p.blocks) {
-          pieceGfx.drawRoundedRect(
-            (p.x + bx * p.cell) * scale,
-            (p.y + by * p.cell + p.ghostDy) * scale,
-            px, px, r
-          );
+          pieceGfx.beginFill(hueAt(bx, by), 0.16);
+          slab(bx, by, (p.x + bx * p.cell) * scale, (p.y + by * p.cell + p.ghostDy) * scale, 0);
+          pieceGfx.endFill();
         }
-        pieceGfx.lineStyle(0);
       }
 
       for (const [bx, by] of p.blocks) {
+        pieceGfx.beginFill(hueAt(bx, by));
+        slab(bx, by, (p.x + bx * p.cell) * scale, (p.y + by * p.cell) * scale);
+        pieceGfx.endFill();
+      }
+
+      // Wet sheen on top faces, and a drip hanging off the lowest edge.
+      let dripAt: [number, number] | null = null;
+      let sheenDone = false;
+      for (const [bx, by] of p.blocks) {
         const X = (p.x + bx * p.cell) * scale;
         const Y = (p.y + by * p.cell) * scale;
-        pieceGfx.beginFill(hueAt(bx, by)).drawRoundedRect(X, Y, px, px, r).endFill();
-        // wet-paint shading: bright top face, shadowed underside
-        pieceGfx.beginFill(0xffffff, 0.24)
-          .drawRoundedRect(X + px * 0.1, Y + px * 0.08, px * 0.8, px * 0.28, r * 0.7).endFill();
-        pieceGfx.beginFill(0x000000, 0.16)
-          .drawRoundedRect(X + px * 0.1, Y + px * 0.7, px * 0.8, px * 0.22, r * 0.7).endFill();
+        if (!at(bx, by - 1) && !at(bx - 1, by) && !sheenDone) {
+          sheenDone = true;
+          pieceGfx.beginFill(0xffffff, 0.24)
+            .drawEllipse(X + px * 0.4, Y + px * 0.19, px * 0.24, px * 0.07).endFill();
+        }
+        if (!at(bx, by + 1) && (!dripAt || by > dripAt[1] || (by === dripAt[1] && bx < dripAt[0]))) {
+          dripAt = [bx, by];
+        }
+      }
+      if (dripAt) {
+        const [bx, by] = dripAt;
+        const X = (p.x + bx * p.cell) * scale + px * 0.68;
+        const Y = (p.y + by * p.cell) * scale + px;
+        const len = px * (0.16 + 0.06 * Math.sin(t * 0.5));
+        const w = px * 0.085;
+        pieceGfx.beginFill(hueAt(bx, by))
+          .drawRect(X - w, Y - 1, w * 2, len)
+          .drawCircle(X, Y + len, w * 1.25)
+          .endFill();
       }
     };
 
@@ -175,7 +217,7 @@ export async function createPixiRenderer(
       draw(t: number, sparks: Spark[], light: boolean, piece: PieceDraw | null) {
         baseTexture.update();
         shader.uniforms.uT = t;
-        drawPiece(piece, t);
+        drawPiece(piece, t, light);
 
         while (pool.length < sparks.length) {
           const s = new PIXI.Sprite(sparkTex);
