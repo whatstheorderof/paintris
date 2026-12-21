@@ -357,7 +357,7 @@ html.native .pause-panel {
   -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
 }
 html.native .pause-panel .setting-row { width: 100%; }
-html.native .pause-panel .gestures { padding: 6px 6px 14px; gap: 9px; }
+html.native .pause-panel .gestures { width: 100%; max-width: 460px; padding: 16px 22px; gap: 12px; background: var(--wash); border-radius: 20px; }
 html.native .paused-overlay:has(.pause-main) { justify-content: center; }
 html.native .pause-main { gap: 18px; }
 html.native .pause-tiles { gap: 14px; }

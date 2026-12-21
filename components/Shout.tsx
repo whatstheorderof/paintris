@@ -22,7 +22,7 @@ export function shoutColors(chain: number, color: number): string[] {
  *  itself; give it a new key to play again. */
 export default function Shout({ said, calm }: { said: Said; calm: boolean }) {
   const blast = said.kind === "blast";
-  const chain = Math.min(4, said.chain);
+  const chain = Math.min(4, Math.max(1, said.chain)); // a pop always counts as at least one
   const word = blast ? "Kaboom" : CHAIN_NAME[chain - 1];
   const colors = blast ? FIRE : shoutColors(chain, said.color);
   const drops = calm ? 0 : blast ? 22 : 6 + chain * 4;

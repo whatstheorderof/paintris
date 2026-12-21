@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GAME_NAME, IS_NATIVE } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
+import { PaintDrips, traceDrip } from "@/lib/paintDrips";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
 import Paywall from "@/components/Paywall";
@@ -451,6 +452,8 @@ export default function PaintrisGame() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const paint = new PaintDrips();
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const pixels = new Uint8ClampedArray(COLS * ROWS * 4);
     let img: ImageData | null = null;
 
@@ -544,16 +547,19 @@ export default function PaintrisGame() {
       // Pixi draws the piece and its preview as crisp geometry; only the 2D
       // fallback bakes them into the low-res grid.
       const bakePiece = !glossRef.current;
+      const p = e?.piece;
+      const ghostDy = e && p ? e.ghostDy() : 0;
+      const drips = e && p
+        ? paint.sample(p, e.frame, ghostDy, !!e.opts.calm || reducedMotion.matches)
+        : [];
 
       // landing preview: faint outline where the piece would splash down
-      if (bakePiece && e?.piece) {
-        const p = e.piece;
-        const gdy = e.ghostDy();
-        if (gdy > B) {
+      if (bakePiece && p) {
+        if (ghostDy > B) {
           const [r, g, b] = p.color === P.Rainbow ? rainbow(t) : RGB[p.color];
           for (const [bx, by] of p.blocks) {
             for (let y = 0; y < B; y++) {
-              const gy = p.y + by * B + y + gdy;
+              const gy = p.y + by * B + y + ghostDy;
               if (gy < 0 || gy >= ROWS) continue;
               const ring = y === 0 || y === B - 1;
               for (let x = 0; x < B; x++) {
@@ -571,8 +577,7 @@ export default function PaintrisGame() {
       }
 
       // active piece on top
-      if (bakePiece && e?.piece) {
-        const p = e.piece;
+      if (bakePiece && p) {
         for (const [bx, by] of p.blocks) {
           const [r, g, b] = p.color === P.Rainbow
             ? rainbow(t + (bx * 2 + by) * 26)
@@ -610,13 +615,22 @@ export default function PaintrisGame() {
       }
 
       if (glossRef.current) {
-        const p = e?.piece;
         glossRef.current.draw(t * 0.05, e ? e.sparks : [], th.light,
-          p ? { blocks: p.blocks, x: p.x, y: p.y, color: p.color, ghostDy: e!.ghostDy(), cell: B } : null);
+          p ? { blocks: p.blocks, x: p.x, y: p.y, color: p.color, ghostDy, drips, cell: B } : null);
       } else if (ctx2dRef.current && img) {
         // 2D fallback has no mask shader — flatten alpha
         for (let o = 3; o < d.length; o += 4) d[o] = 255;
-        ctx2dRef.current.putImageData(img, 0, 0);
+        const ctx = ctx2dRef.current;
+        ctx.putImageData(img, 0, 0);
+        if (p) {
+          for (const drip of drips) {
+            const [r, g, b] = p.color === P.Rainbow ? rainbow(t + (drip.bx * 2 + drip.by) * 26) : RGB[p.color];
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.beginPath();
+            traceDrip(ctx, drip, p.x, p.y, B);
+            ctx.fill();
+          }
+        }
       }
 
       if (e) {
@@ -902,6 +916,11 @@ export default function PaintrisGame() {
       </div>
     </>
   );
+
+  // While a menu covers the board, what's behind it is out of reach for touch
+  // and for VoiceOver alike (on the website the side panel stays usable
+  // beside the menus, so only the pause menu shuts it).
+  const behind = (playing && paused) || (IS_NATIVE && !playing);
 
   return (
     <div
@@ -1281,7 +1300,7 @@ export default function PaintrisGame() {
         )}
       </div>
 
-      <aside className="panel">
+      <aside className="panel" inert={behind}>
         {IS_NATIVE ? (
           <div className="hud">
             <div className="stat hud-score">
@@ -1373,7 +1392,7 @@ export default function PaintrisGame() {
           <ScoringGuide />
         </div>
         {/* movement on its own row, drop and hold below — easier to thumb */}
-        {(!IS_NATIVE || save.touchButtons) && <div className="touch">
+        {(!IS_NATIVE || save.touchButtons) && <div className="touch" inert={behind}>
           <div className="touch-row">
             {btn("←", () => {}, (on) => (on ? engineRef.current?.press(-1) : engineRef.current?.release(-1)))}
             {btn("⟳", () => engineRef.current?.rotate())}
