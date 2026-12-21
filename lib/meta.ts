@@ -152,12 +152,13 @@ export interface SaveData {
   puzzlesDone: number[];
   sound: boolean; // kept so older saves still round-trip
   soundPack: PackId;
+  lastPack: PackId; // what the audio switch turns back on
   ambience: AmbienceId; // background bed, independent of the pack
   reducedMotion: boolean; // calmer splashes and sparks
   // iPhone app only; the website ignores these
   touchButtons: boolean; // on-screen buttons as well as gestures
   haptics: boolean;
-  guideSeen: boolean; // has seen the gesture guide
+  onboarded: boolean; // has been through the first-launch screens
 }
 
 export const TABLE_SIZE = 5; // entries kept per mode
@@ -201,11 +202,12 @@ export function defaultSave(): SaveData {
     sound: true,
     // Default to the calm pairing — that's the mood the game is going for.
     soundPack: "zen",
+    lastPack: "zen",
     ambience: "night",
     reducedMotion: false,
     touchButtons: false,
     haptics: true,
-    guideSeen: false,
+    onboarded: false,
   };
 }
 

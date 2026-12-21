@@ -5,6 +5,7 @@ import { GAME_NAME, IS_NATIVE } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
+import Onboarding from "@/components/Onboarding";
 import { useBoardGestures } from "@/components/useBoardGestures";
 import { Sfx, PACKS, AMBIENCES, type PackId, type AmbienceId } from "@/lib/sfx";
 import {
@@ -111,8 +112,12 @@ export default function PaintrisGame() {
   // start from defaults so SSR and first client render agree, then hydrate
   // the real save from localStorage after mount
   const [save, setSave] = useState<SaveData>(defaultSave);
+  // the app holds its menu back until the save is in, so scores and the
+  // first-launch screens never pop in late
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     setSave(loadSave());
+    setLoaded(true);
   }, []);
   // Persist on change, skipping the pre-hydration render so the defaults
   // never overwrite a real save.
@@ -146,13 +151,8 @@ export default function PaintrisGame() {
   const pausedRef = useRef(false);
   pausedRef.current = paused;
 
-  // First run in the app: the board waits behind a short gesture guide.
-  const [coaching, setCoaching] = useState(false);
-  const coachingRef = useRef(false);
-  coachingRef.current = coaching;
-
   const gestures = useBoardGestures(engineRef, canvasRef,
-    () => screenRef.current === "play" && !pausedRef.current && !coachingRef.current);
+    () => screenRef.current === "play" && !pausedRef.current);
   useEffect(() => { setHaptics(save.haptics); }, [save.haptics]);
 
   const theme: Theme = THEMES.find((t) => t.id === save.theme) ?? THEMES[0];
@@ -296,17 +296,7 @@ export default function PaintrisGame() {
     engineRef.current = e;
     if (typeof window !== "undefined") (window as unknown as { __paintris: Engine }).__paintris = e;
     sfxRef.current.setAmbience(save.soundPack === "zen");
-    if (IS_NATIVE && !save.guideSeen) {
-      coachingRef.current = true;
-      setCoaching(true);
-    }
     setScreen("play");
-  };
-
-  const endCoaching = () => {
-    coachingRef.current = false;
-    setCoaching(false);
-    updateSave((prev) => ({ ...prev, guideSeen: true }));
   };
 
   const pause = () => {
@@ -315,7 +305,13 @@ export default function PaintrisGame() {
     sfxRef.current.suspend();
   };
 
-  const setPack = (pack: PackId) => updateSave((prev) => ({ ...prev, soundPack: pack }));
+  const setPack = (pack: PackId) => updateSave((prev) => ({
+    ...prev,
+    soundPack: pack,
+    lastPack: pack !== "off" ? pack : prev.soundPack !== "off" ? prev.soundPack : prev.lastPack,
+  }));
+  const audioOn = save.soundPack !== "off";
+  const toggleAudio = () => setPack(audioOn ? "off" : save.lastPack === "off" ? "zen" : save.lastPack);
   const cyclePack = () => {
     const i = PACKS.findIndex((p) => p.id === save.soundPack);
     setPack(PACKS[(i + 1) % PACKS.length].id);
@@ -417,7 +413,7 @@ export default function PaintrisGame() {
     // animation frames. The engine regulates its own 60Hz internally.
     const sim = setInterval(() => {
       const e = engineRef.current;
-      if (!e || pausedRef.current || coachingRef.current) return;
+      if (!e || pausedRef.current) return;
       e.step();
       if (e.frame % 10 === 0) {
         setHud({
@@ -743,6 +739,15 @@ export default function PaintrisGame() {
   // Shared between the settings screen and the pause menu.
   const soundSettings = (
     <>
+      <button className={`setting-row${audioOn ? " on" : ""}`} role="switch" aria-checked={audioOn} onClick={toggleAudio}>
+        <span className="setting-text">
+          <span className="setting-name">Audio</span>
+          <small>{audioOn ? "sounds and music are on" : "everything is muted"}</small>
+        </span>
+        <span className="toggle" aria-hidden>
+          <span className="knob" />
+        </span>
+      </button>
       <div className="setting-block">
         <span className="setting-name">Sound</span>
         <div className="pack-list">
@@ -880,16 +885,13 @@ export default function PaintrisGame() {
           </div>
         )}
 
-        {playing && coaching && (
-          <div className="coach" onClick={endCoaching} style={{ background: theme.overlay }}>
-            <h2 className="title small">Play with your thumb</h2>
-            {controlsList}
-            <button className="play">Start painting</button>
-          </div>
+        {screen === "menu" && IS_NATIVE && loaded && !save.onboarded && (
+          <Onboarding title={titleWord} controls={controlsList} background={theme.page}
+            onDone={() => updateSave((prev) => ({ ...prev, onboarded: true }))} />
         )}
 
-        {screen === "menu" && IS_NATIVE && (
-          <div className="overlay home" style={{ background: theme.page }}>
+        {screen === "menu" && IS_NATIVE && (!loaded || save.onboarded) && (
+          <div className={`overlay home${loaded ? "" : " loading"}`} style={{ background: theme.page }}>
             <div className="home-title">
               {titleWord}
               <p className="tag">blocks made of wet paint</p>
@@ -1038,8 +1040,8 @@ export default function PaintrisGame() {
           <div className="overlay" style={{ background: theme.overlay }}>
             {heading("Settings")}
             <div className="settings-list">
-              {IS_NATIVE && touchSettings}
               {soundSettings}
+              {IS_NATIVE && touchSettings}
               {toggleRow("reducedMotion", "Calm motion", "gentler splashes, fewer sparks")}
               <button className="setting-row" onClick={() => setScreen("themes")}>
                 <span className="setting-text">

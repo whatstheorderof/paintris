@@ -36,6 +36,7 @@ The Vercel build doesn't set it, so the website is unchanged.
 | `next.config.mjs` | static export into `out/` |
 | `app/layout.tsx` | adds `class="native"`, runs edge to edge under the notch, leaves out Vercel Analytics |
 | `app/native.css` | the whole iPhone look: full-screen menus, tiles, the score bar with pause at the top right, system rounded type (Bagel Fat One for the wordmark), safe areas, no page bounce or text selection |
+| `components/Onboarding.tsx` | three first-launch screens, shown once |
 | `components/useBoardGestures.ts` | drag to move, tap to turn, drag down to lower, flick down to drop, swipe up to hold. The on-screen buttons are an option in Settings and the pause menu |
 | `lib/haptics.ts` | taps you can feel (`@capacitor/haptics`), with a switch next to the buttons option. The Simulator can't play them, so check on a real phone |
 | `components/NativeShell.tsx` | ambient audio session, opens outside links in Safari |

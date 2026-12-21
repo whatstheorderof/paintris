@@ -72,11 +72,12 @@ async function shoot(baseUrl, size) {
 
   await page.goto(baseUrl);
   await sleep(1500);
+  await button("Skip").click(); // the first-launch screens
+  await sleep(400);
   await snap("01-menu.png");
 
   await button("ZEN").click();
   await sleep(800);
-  await button("Start painting").click(); // the first-run gesture guide
   await dropPieces(page, 28);
   await sleep(400);
   await snap("02-zen-play.png");
