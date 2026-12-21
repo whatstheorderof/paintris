@@ -16,7 +16,32 @@ place, and what is left to do.
 - The High scores screen reads only from `board()` and has the four period
   buttons.
 
-## Left to do
+## Decision: Game Center for the iPhone app
+
+Zane chose Apple's Game Center for the online boards (21 December 2026).
+It has recurring leaderboards that reset daily, weekly and monthly, plus
+all-time boards. Players sign in with their Apple account, so there is no
+server to run. Website players keep their on-device scores, because Game
+Center is iPhone-only.
+
+Steps for Game Center:
+
+1. Turn on Game Center for the app ID in the Apple Developer account.
+2. In App Store Connect, make four leaderboards per mode: recurring ones
+   for day, week and month, and a classic one for all time.
+3. Add a Capacitor Game Center plugin, sign the player in quietly at
+   launch, and submit each finished run from `saveRun` in
+   `components/PaintrisGame.tsx` (app only, behind `IS_NATIVE`).
+4. Add a "Game Center" button to the High scores screen that opens
+   Apple's own leaderboard view.
+5. Update the App Store privacy answers: Game Center links scores to the
+   player.
+
+Apple handles time zones, rude names and cheat filtering for these boards,
+so most of the list below only applies to a shared app-and-website board
+built later on our own server.
+
+## Left to do (own server, if the website joins later)
 
 1. Pick a place to store scores. One table is enough: player id, name, mode,
    score, time. Index it by mode and time.
