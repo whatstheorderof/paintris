@@ -5,6 +5,8 @@ import { GAME_NAME, IS_NATIVE } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
+import Paywall from "@/components/Paywall";
+import { FREE, useStore } from "@/lib/store";
 import Onboarding from "@/components/Onboarding";
 import { useBoardGestures } from "@/components/useBoardGestures";
 import { Sfx, PACKS, AMBIENCES, type PackId, type AmbienceId } from "@/lib/sfx";
@@ -82,6 +84,7 @@ const ICONS = {
   trophy: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.500c0 3 1.500 4.500 3.700 4.700M16 6h3.500c0 3-1.500 4.500-3.700 4.700M12 14v4M8.500 20h7",
   brush: "M20 4l-9 9M11 13c-2.500-1-5 .5-5 3 0 1.500-.8 2.500-2.500 3 3 1.800 8.500 1 8.500-3 0-1.200-.300-2.200-1-3",
   sliders: "M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z",
   drag: "M4 12h16M7 8.500L3.500 12 7 15.500M17 8.500l3.500 3.500-3.500 3.500",
   tap: "M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4",
   down: "M12 4v12M7 11.500l5 5 5-5M6 20h12",
@@ -154,6 +157,23 @@ export default function PaintrisGame() {
   const gestures = useBoardGestures(engineRef, canvasRef,
     () => screenRef.current === "play" && !pausedRef.current);
   useEffect(() => { setHaptics(save.haptics); }, [save.haptics]);
+
+  // App only: what the one-time purchase opens up. On the website `full` is
+  // always true, so nothing below ever locks.
+  const store = useStore();
+  const [paywall, setPaywall] = useState(false);
+  const locked = (kind: keyof typeof FREE, id: string) => !store.full && !FREE[kind].includes(id);
+  // A refunded purchase shouldn't leave paid choices switched on.
+  useEffect(() => {
+    if (!loaded || !store.checked || store.full) return;
+    setSave((prev) => ({
+      ...prev,
+      theme: FREE.themes.includes(prev.theme) ? prev.theme : "midnight",
+      soundPack: FREE.packs.includes(prev.soundPack) ? prev.soundPack : "zen",
+      lastPack: FREE.packs.includes(prev.lastPack) ? prev.lastPack : "zen",
+      ambience: FREE.ambiences.includes(prev.ambience) ? prev.ambience : "night",
+    }));
+  }, [loaded, store.checked, store.full]);
 
   const theme: Theme = THEMES.find((t) => t.id === save.theme) ?? THEMES[0];
   const themeRef = useRef(theme);
@@ -279,6 +299,7 @@ export default function PaintrisGame() {
   endGameRef.current = endGame;
 
   const startGame = (setup: Setup) => {
+    if (locked("modes", setup.mode)) return setPaywall(true);
     sfxRef.current.ensure();
     setupRef.current = setup;
     const e = new Engine({ ...engineOpts(setup), calm: save.reducedMotion });
@@ -755,9 +776,9 @@ export default function PaintrisGame() {
             <button
               key={p.id}
               className={`pack${save.soundPack === p.id ? " on" : ""}`}
-              onClick={() => setPack(p.id)}
+              onClick={() => locked("packs", p.id) ? setPaywall(true) : setPack(p.id)}
             >
-              <span className="pack-name">{p.name}</span>
+              <span className="pack-name">{p.name}{locked("packs", p.id) && <Icon name="lock" />}</span>
               <small>{p.blurb}</small>
             </button>
           ))}
@@ -773,9 +794,11 @@ export default function PaintrisGame() {
             <button
               key={a.id}
               className={`pack${save.ambience === a.id ? " on" : ""}`}
-              onClick={() => updateSave((prev) => ({ ...prev, ambience: a.id as AmbienceId }))}
+              onClick={() => locked("ambiences", a.id)
+                ? setPaywall(true)
+                : updateSave((prev) => ({ ...prev, ambience: a.id as AmbienceId }))}
             >
-              <span className="pack-name">{a.name}</span>
+              <span className="pack-name">{a.name}{locked("ambiences", a.id) && <Icon name="lock" />}</span>
               <small>{a.blurb}</small>
             </button>
           ))}
@@ -885,6 +908,8 @@ export default function PaintrisGame() {
           </div>
         )}
 
+        {paywall && <Paywall store={store} background={theme.page} onClose={() => setPaywall(false)} />}
+
         {screen === "menu" && IS_NATIVE && loaded && !save.onboarded && (
           <Onboarding title={titleWord} controls={controlsList} background={theme.page}
             onDone={() => updateSave((prev) => ({ ...prev, onboarded: true }))} />
@@ -898,15 +923,16 @@ export default function PaintrisGame() {
             </div>
             <div className="tiles">
               {[...MODE_CHIPS.map(([mode, blurb, color]) => ({
-                name: MODE_LABEL[mode], color,
+                name: MODE_LABEL[mode], color, shut: locked("modes", mode),
                 blurb: mode === "daily" ? "same for everyone" : blurb,
                 best: save.best[mode === "daily" ? dailyKey() : mode],
                 go: () => startGame({ mode }),
               })), {
-                name: "Puzzle", blurb: "paint to order", color: "#9b4fd6", best: 0,
-                go: () => setScreen("puzzles"),
+                name: "Puzzle", blurb: "paint to order", color: "#9b4fd6", best: 0, shut: locked("modes", "puzzle"),
+                go: () => locked("modes", "puzzle") ? setPaywall(true) : setScreen("puzzles"),
               }].map((t) => (
                 <button key={t.name} className="tile" style={{ backgroundColor: TILE_TINT[t.color] ?? t.color }} onClick={t.go}>
+                  {t.shut && <Icon name="lock" />}
                   <span className="tile-name">{t.name}</span>
                   <span className="tile-blurb">{t.best ? `best ${t.best.toLocaleString()}` : t.blurb}</span>
                 </button>
@@ -991,18 +1017,23 @@ export default function PaintrisGame() {
           <div className="overlay" style={{ background: theme.overlay }}>
             {heading("Canvas")}
             <p className="tag">the surface you paint on — light or dark</p>
-            <p className="tag drops-line">{save.drops} paint drops earned</p>
+            {!IS_NATIVE && <p className="tag drops-line">{save.drops} paint drops earned</p>}
             <div className="swatches">
               {THEMES.map((t) => {
-                const owned = save.unlocked.includes(t.id);
+                // canvases are earned with drops on the website, and come with
+                // the full game in the app
+                const shut = IS_NATIVE && locked("themes", t.id);
+                const owned = IS_NATIVE ? !shut : save.unlocked.includes(t.id);
                 const selected = save.theme === t.id;
-                const affordable = save.drops >= t.cost;
+                const affordable = IS_NATIVE || save.drops >= t.cost;
                 return (
                   <button
                     key={t.id}
                     className={`swatch${selected ? " selected" : ""}${!owned && !affordable ? " locked" : ""}`}
-                    onClick={() => buyOrSelectTheme(t)}
-                    title={owned ? `Paint on ${t.name}` : `Unlock ${t.name} for ${t.cost} drops`}
+                    onClick={() => shut ? setPaywall(true)
+                      : IS_NATIVE ? updateSave((prev) => ({ ...prev, theme: t.id }))
+                      : buyOrSelectTheme(t)}
+                    title={owned ? `Paint on ${t.name}` : IS_NATIVE ? `${t.name}, in the full game` : `Unlock ${t.name} for ${t.cost} drops`}
                   >
                     <span
                       className="chip"
@@ -1023,6 +1054,8 @@ export default function PaintrisGame() {
                           ? "✓ in use"
                           : owned
                             ? "tap to use"
+                            : shut
+                              ? "in the full game"
                             : affordable
                               ? `buy for ${t.cost} drops`
                               : `locked, ${t.cost} drops`}
@@ -1042,6 +1075,20 @@ export default function PaintrisGame() {
             <div className="settings-list">
               {soundSettings}
               {IS_NATIVE && touchSettings}
+              {IS_NATIVE && (
+                <>
+                  <button className="setting-row" disabled={store.full} onClick={() => setPaywall(true)}>
+                    <span className="setting-text">
+                      <span className="setting-name">Full game</span>
+                      <small>{store.full ? "unlocked, thank you" : "every mode, canvas and sound"}</small>
+                    </span>
+                    {!store.full && <span className="setting-price">{store.price ?? "›"}</span>}
+                  </button>
+                  {store.full && store.testMode && (
+                    <button className="link-btn" onClick={store.resetTest}>Reset test purchase</button>
+                  )}
+                </>
+              )}
               {toggleRow("reducedMotion", "Calm motion", "gentler splashes, fewer sparks")}
               <button className="setting-row" onClick={() => setScreen("themes")}>
                 <span className="setting-text">
@@ -1123,7 +1170,7 @@ export default function PaintrisGame() {
           <div className="overlay" style={{ background: theme.overlay }}>
             <h1 className="title small">{overTitle[result.kind]}</h1>
             <p className="tag">score {result.score.toLocaleString()} · best {result.best.toLocaleString()}</p>
-            <p className="tag">+{result.earned} paint drops</p>
+            {!IS_NATIVE && <p className="tag">+{result.earned} paint drops</p>}
             <button className="play" onClick={() => startGame(setupRef.current)}>
               {result.kind === "win" ? "Paint more" : "Paint again"}
             </button>

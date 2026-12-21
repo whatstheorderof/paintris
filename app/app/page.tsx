@@ -20,6 +20,7 @@ export default function AppPage() {
       <ul>
         <li>It works offline, with no browser bars around the board.</li>
         <li>It plays alongside your own music, and the silent switch turns it off.</li>
+        <li>Classic and Zen are free. One payment unlocks everything else, for good.</li>
         <li>There are no ads or accounts, and it collects no data.</li>
       </ul>
       <h2>When</h2>

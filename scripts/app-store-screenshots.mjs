@@ -70,6 +70,8 @@ async function shoot(baseUrl, size) {
   };
   const button = (text) => page.locator("button", { hasText: text }).first();
 
+  // shoot with the full game unlocked, so every mode opens
+  await page.addInitScript(() => { window.__store = { owned: true, next: "purchased", price: "£3.99" }; });
   await page.goto(baseUrl);
   await sleep(1500);
   await button("Skip").click(); // the first-launch screens

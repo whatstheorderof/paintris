@@ -52,6 +52,20 @@ Native project settings, all in `ios/App/`:
 - `ITSAppUsesNonExemptEncryption = NO`, so uploads skip the export
   compliance question.
 
+## The full-game purchase
+
+Classic and Zen are free in the app. One non-consumable purchase,
+`dev.zaney.paintpour.full`, unlocks the rest. The website is always full.
+
+- `lib/store.ts` lists what is free (`FREE`) and holds the web side.
+- `ios/App/App/StorePlugin.swift` talks to the App Store through StoreKit 2.
+- `components/Paywall.tsx` is the unlock screen. The price comes from the App Store.
+
+**Test mode.** A Debug build that can't find the product shows a pretend
+purchase at £3.99 that charges nothing. Settings then has Reset test purchase.
+It is compiled out of Release builds. Once the product exists in App Store
+Connect, Debug builds use Apple's sandbox instead.
+
 ## Icon and launch screen
 
 The sources are `assets/ios/icon.svg` (full-bleed 1024 × 1024, no

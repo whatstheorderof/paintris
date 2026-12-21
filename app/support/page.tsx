@@ -20,10 +20,18 @@ export default function Support() {
       </p>
       <h3>How do I play?</h3>
       <p>
-        Move and rotate the falling paint with the buttons under the board. Build up big
+        On iPhone, drag to move, tap to turn, flick down to drop and swipe up to hold. If you
+        prefer buttons, turn them on in Settings. On the web, use the arrow keys or the buttons
+        under the board. Build up big
         connected patches of one colour and they pop. Colours mix where they touch: red and blue
         make purple, blue and yellow make green, red and yellow make orange. Zen mode never ends,
         so it&apos;s the place to learn.
+      </p>
+      <h3>I bought the full game but it&apos;s locked</h3>
+      <p>
+        In the iPhone app, open Settings, tap Full game, then Restore purchases. Use the same Apple
+        Account you bought it with. It&apos;s a one-time purchase, so you never pay twice. Apple
+        handles refunds at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.
       </p>
       <h3>Will I lose my progress?</h3>
       <p>
