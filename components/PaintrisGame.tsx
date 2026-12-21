@@ -17,7 +17,7 @@ type Screen = "menu" | "themes" | "puzzles" | "settings" | "scores" | "rules" | 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -!";
 
 // One landing, one chain. Each further pop in the same cascade steps up.
-const COMBO_NAME = ["SPLASH", "DOUBLE SPLASH", "TRIPLE SPLASH", "PAINTSTORM", "PAINTSTORM"];
+const COMBO_NAME = ["Splash", "Double splash", "Triple splash", "Paintstorm", "Paintstorm"];
 type Mode = "classic" | "levels" | "zen" | "rush" | "daily" | "puzzle";
 type EndKind = "win" | "lose" | "full" | "end";
 
@@ -53,9 +53,19 @@ function engineOpts(setup: Setup): EngineOpts {
 }
 
 const MODE_LABEL: Record<Mode, string> = {
-  classic: "CLASSIC", levels: "LEVELS", zen: "ZEN", rush: "RUSH",
-  daily: "DAILY", puzzle: "PUZZLE",
+  classic: "Classic", levels: "Levels", zen: "Zen", rush: "Rush",
+  daily: "Daily", puzzle: "Puzzle",
 };
+
+// Each mode is a paint chip on the menu, in one of the game's own paints,
+// numbered like the cards at a paint counter.
+const MODE_CHIPS: [Mode, string, string, string][] = [
+  ["classic", "endless, speeds up", "#e5344a", "01"],
+  ["zen", "no losing, just paint", "#3ec96e", "02"],
+  ["levels", "climb the ranks", "#f77f3a", "03"],
+  ["rush", "twice the pour", "#2f7fe8", "04"],
+  ["daily", "same paint for everyone", "#f7c948", "05"],
+];
 
 export default function PaintrisGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -492,7 +502,9 @@ export default function PaintrisGame() {
         const drawPreview = (cv: HTMLCanvasElement | null, piece: Piece | null) => {
           if (!cv) return;
           const pctx = cv.getContext("2d")!;
-          pctx.clearRect(0, 0, cv.width, cv.height);
+          // backing store is 2x the CSS size so it stays crisp on phones
+          pctx.setTransform(2, 0, 0, 2, 0, 0);
+          pctx.clearRect(0, 0, 64, 40);
           if (!piece) return;
           for (const [bx, by] of piece.blocks) {
             // rainbow reads as a spectrum across the blocks, not one flat hue
@@ -500,7 +512,13 @@ export default function PaintrisGame() {
               ? rainbow(t + (bx * 2 + by) * 26)
               : RGB[piece.color];
             pctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
-            pctx.fillRect(4 + bx * 14, 4 + by * 14, 12, 12);
+            pctx.beginPath();
+            pctx.roundRect(4 + bx * 14, 4 + by * 14, 13, 13, 3);
+            pctx.fill();
+            // a faint ink edge keeps black paint visible on dark canvases
+            pctx.strokeStyle = th.light ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.22)";
+            pctx.lineWidth = 1;
+            pctx.stroke();
           }
         };
         drawPreview(nextRef.current, e.next);
@@ -576,7 +594,7 @@ export default function PaintrisGame() {
 
   const btn = (label: string, fn: () => void, hold?: (on: boolean) => void) => (
     <button
-      className="ctl"
+      className={`ctl${/[a-z]/.test(label) ? " word" : ""}`}
       onPointerDown={(ev) => { ev.preventDefault(); hold ? hold(true) : fn(); }}
       onPointerUp={() => hold?.(false)}
       onPointerLeave={() => hold?.(false)}
@@ -585,26 +603,41 @@ export default function PaintrisGame() {
     </button>
   );
 
+  // Hand-set wordmark: each letter a different paint, nudged off the
+  // baseline, and a few of them slowly dripping.
   const titleWord = (
-    <h1 className="title">
-      {"PAINTRIS".split("").map((ch, i) => (
-        <span key={i} className="drip" style={{ animationDelay: `${i * 0.12}s` }}>{ch}</span>
+    <h1 className="title" aria-label="Paintris">
+      {"Paintris".split("").map((ch, i) => (
+        <span key={i} className={`drip${[0, 3, 6].includes(i) ? " runs" : ""}`} aria-hidden
+          style={{ animationDelay: `${i * 0.9}s` }}>{ch}</span>
       ))}
     </h1>
   );
 
   const overTitle: Record<EndKind, string> = {
-    win: "MASTERPIECE", lose: "OUT OF PAINT", full: "CANVAS FULL", end: "BRUSHES DOWN",
+    win: "Masterpiece", lose: "Out of paint", full: "Canvas full", end: "Brushes down",
   };
 
   const playing = screen === "play";
   const setup = setupRef.current;
 
+  // One list of controls, used by the side panel and the pause menu.
+  const controlsList = (
+    <ul className="keylist">
+      <li><span className="keys"><kbd>←</kbd><kbd>→</kbd></span> move</li>
+      <li><span className="keys"><kbd>↑</kbd></span> rotate</li>
+      <li><span className="keys"><kbd>↓</kbd></span> soft drop</li>
+      <li><span className="keys"><kbd>space</kbd></span> slam down</li>
+      <li><span className="keys"><kbd>C</kbd></span> hold piece</li>
+      <li><span className="keys"><kbd>esc</kbd></span> end session</li>
+    </ul>
+  );
+
   // Shared between the settings screen and the pause menu.
   const soundSettings = (
     <>
       <div className="setting-block">
-        <span className="setting-name">🔊 Sound</span>
+        <span className="setting-name">Sound</span>
         <div className="pack-list">
           {PACKS.map((p) => (
             <button
@@ -619,7 +652,7 @@ export default function PaintrisGame() {
         </div>
       </div>
       <div className={`setting-block${save.soundPack === "off" ? " dimmed" : ""}`}>
-        <span className="setting-name">🎵 Background music</span>
+        <span className="setting-name">Background music</span>
         {save.soundPack === "off" && (
           <small className="block-note">Silent mutes this too — pick a sound to bring it back.</small>
         )}
@@ -647,19 +680,19 @@ export default function PaintrisGame() {
         patch is about 8 blocks — it glows, then pops.</p>
       <p className="rule-step"><b>2.</b> Points = patch size × chain number.</p>
 
-      <h4 className="rule-head">CHAINS · one landing, one chain</h4>
+      <h4 className="rule-head">Chains, one landing at a time</h4>
       <ul className="chains">
-        <li><span className="n">1</span> SPLASH</li>
-        <li><span className="n">2</span> DOUBLE SPLASH</li>
-        <li><span className="n">3</span> TRIPLE SPLASH</li>
-        <li className="storm"><span className="n">4+</span> PAINTSTORM</li>
+        <li><span className="n">1</span> Splash</li>
+        <li><span className="n">2</span> Double splash</li>
+        <li><span className="n">3</span> Triple splash</li>
+        <li className="storm"><span className="n">4+</span> Paintstorm</li>
       </ul>
       <p className="rule-note">
         A chain only grows when one pop causes the next, so spamming drop
         won&apos;t build one.
       </p>
 
-      <h4 className="rule-head">MIXING · blends pop too</h4>
+      <h4 className="rule-head">Mixing, and blends pop too</h4>
       <ul className="recipes">
         <li><i style={{ background: "#e5344a" }} />+<i style={{ background: "#2f7fe8" }} />=<i style={{ background: "#9b4fd6" }} /> purple</li>
         <li><i style={{ background: "#2f7fe8" }} />+<i style={{ background: "#f7c948" }} />=<i style={{ background: "#3ec96e" }} /> green</li>
@@ -674,23 +707,30 @@ export default function PaintrisGame() {
 
   return (
     <div
-      className={`wrap${theme.light ? " light" : ""}${playing ? "" : " menus"}`}
-      style={{ background: theme.page, color: theme.ink }}
+      className={`wrap${theme.light ? " light" : ""}${playing ? "" : " menus"}${
+        playing && (hud.piecesLeft != null || hud.level > 0) ? " extra" : ""}${playing && paused ? " paused" : ""}`}
+      style={{
+        background: theme.page, color: theme.ink,
+        ["--ink" as string]: theme.ink, ["--page" as string]: theme.page,
+        ["--frame" as string]: theme.border,
+      }}
     >
-      <div className="board" style={{ borderColor: theme.border, boxShadow: `0 0 60px ${theme.glow}` }}>
+      {/* the board sits on the page like a stretched canvas: a grounded
+          shadow below it rather than a coloured glow around it */}
+      <div className="board" style={{ borderColor: theme.border, boxShadow: `0 22px 44px -18px ${theme.glow}, 0 2px 0 ${theme.border}` }}>
         {/* CSS drives the display size; the canvas backing store is far
             larger so the board stays sharp as it scales up */}
         <canvas ref={canvasRef} style={{ aspectRatio: `${COLS} / ${ROWS}` }} />
 
         {playing && paused && (
           <div className="overlay paused-overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">PAUSED</h1>
-            <button className="play" onClick={resume}>RESUME</button>
+            <h1 className="title small">Paused</h1>
+            <button className="play" onClick={resume}>Resume</button>
 
             {/* Tabbed, because the side panel that normally carries this is
                 hidden on phones and stacking it all made a long scroll. */}
             <div className="tabs">
-              {([["controls", "CONTROLS"], ["scoring", "SCORING"], ["sound", "SOUND"]] as const).map(
+              {([["controls", "Controls"], ["scoring", "Scoring"], ["sound", "Sound"]] as const).map(
                 ([id, label]) => (
                   <button
                     key={id}
@@ -707,14 +747,7 @@ export default function PaintrisGame() {
               {pauseTab === "controls" && (
                 <>
                   <p className="rule-note">On a phone, use the buttons below the board.</p>
-                  <ul className="keylist">
-                    <li><span className="keys"><kbd>←</kbd><kbd>→</kbd></span> move</li>
-                    <li><span className="keys"><kbd>↑</kbd></span> rotate</li>
-                    <li><span className="keys"><kbd>↓</kbd></span> soft drop</li>
-                    <li><span className="keys"><kbd>space</kbd></span> slam down</li>
-                    <li><span className="keys"><kbd>C</kbd></span> hold piece</li>
-                    <li><span className="keys"><kbd>esc</kbd></span> end session</li>
-                  </ul>
+                  {controlsList}
                 </>
               )}
               {pauseTab === "scoring" && scoringRules}
@@ -722,13 +755,13 @@ export default function PaintrisGame() {
             </div>
 
             <button className="play ghost" onClick={() => { resume(); endGameRef.current("end"); }}>
-              END SESSION
+              End session
             </button>
           </div>
         )}
 
         {playing && !paused && hud.flooding && (
-          <div className="flooding">PAINT RUNNING · zones pop sooner</div>
+          <div className="flooding">The paint is running, so patches pop sooner</div>
         )}
 
         {playing && hud.flash > 0 && hud.combo > 0 && (
@@ -743,34 +776,36 @@ export default function PaintrisGame() {
             {titleWord}
             <p className="tag">blocks made of wet paint</p>
             <div className="menu-modes">
-              {([
-                ["classic", "CLASSIC", "endless · speeds up", "classic"],
-                ["levels", "LEVELS", "climb the ranks", "levels"],
-                ["zen", "ZEN", "no losing · just paint", "zen"],
-                ["rush", "RUSH", "twice the pour", "rush"],
-                ["daily", "DAILY", "same paint for everyone", dailyKey()],
-              ] as [Mode, string, string, string][]).map(([mode, label, blurb, key]) => (
-                <button key={mode} className="mode-btn" onClick={() => startGame({ mode })}>
-                  {label}
-                  <small>{blurb}</small>
-                  <em className="best">
-                    {save.best[key] ? `★ best ${save.best[key]}` : "no score yet"}
-                  </em>
-                </button>
-              ))}
-              <button className="mode-btn" onClick={() => setScreen("puzzles")}>
-                PUZZLE<small>paint to order</small>
+              {MODE_CHIPS.map(([mode, blurb, color, no]) => {
+                const key = mode === "daily" ? dailyKey() : mode;
+                return (
+                  <button key={mode} className="mode-btn" style={{ ["--chip" as string]: color }}
+                    onClick={() => startGame({ mode })}>
+                    <span className="chip-no">No. {no}</span>
+                    <span className="chip-name">{MODE_LABEL[mode]}</span>
+                    <small>{blurb}</small>
+                    <em className="best">
+                      {save.best[key] ? `best ${save.best[key].toLocaleString()}` : "no score yet"}
+                    </em>
+                  </button>
+                );
+              })}
+              <button className="mode-btn" style={{ ["--chip" as string]: "#9b4fd6" }}
+                onClick={() => setScreen("puzzles")}>
+                <span className="chip-no">No. 06</span>
+                <span className="chip-name">Puzzle</span>
+                <small>paint to order</small>
                 <em className="best">
-                  {save.puzzlesDone.length}/{PUZZLES.length} solved
+                  {save.puzzlesDone.length} of {PUZZLES.length} solved
                 </em>
               </button>
             </div>
-            <div className="menu-secondary">
-              <button className="side-btn" onClick={() => setScreen("rules")}>📖 HOW TO PLAY</button>
-              <button className="side-btn" onClick={() => setScreen("scores")}>🏆 SCORES</button>
-              <button className="side-btn" onClick={() => setScreen("themes")}>🎨 CANVAS</button>
-              <button className="side-btn" onClick={() => setScreen("settings")}>⚙ SETTINGS</button>
-            </div>
+            <nav className="menu-secondary">
+              <button className="side-btn" onClick={() => setScreen("rules")}>How to play</button>
+              <button className="side-btn" onClick={() => setScreen("scores")}>Scores</button>
+              <button className="side-btn" onClick={() => setScreen("themes")}>Canvas</button>
+              <button className="side-btn" onClick={() => setScreen("settings")}>Settings</button>
+            </nav>
             <a className="credit" href="https://zaney.dev" target="_blank" rel="noopener noreferrer">
               a game by zaney.dev
             </a>
@@ -779,29 +814,32 @@ export default function PaintrisGame() {
 
         {screen === "puzzles" && (
           <div className="overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">PUZZLES</h1>
+            <h1 className="title small">Puzzles</h1>
             <div className="menu-modes">
               {PUZZLES.map((p) => (
-                <button key={p.id} className="mode-btn" onClick={() => startGame({ mode: "puzzle", puzzle: p })}>
-                  {save.puzzlesDone.includes(p.id) ? "✓ " : ""}{p.name.toUpperCase()}
+                <button key={p.id} className="mode-btn"
+                  style={{ ["--chip" as string]: `rgb(${RGB[p.targets[0].color].join(",")})` }}
+                  onClick={() => startGame({ mode: "puzzle", puzzle: p })}>
+                  <span className="chip-no">No. {String(p.id).padStart(2, "0")}</span>
+                  <span className="chip-name">{save.puzzlesDone.includes(p.id) ? "✓ " : ""}{p.name}</span>
                   <small>
                     {p.targets.map((tg) => `${tg.pct}% ${COLOR_NAMES[tg.color]}`).join(" + ")} · {p.budget} pieces
                   </small>
                   <em className="best">
-                    {save.best[`puzzle-${p.id}`] ? `★ best ${save.best[`puzzle-${p.id}`]}` : "not solved yet"}
+                    {save.best[`puzzle-${p.id}`] ? `best ${save.best[`puzzle-${p.id}`].toLocaleString()}` : "not solved yet"}
                   </em>
                 </button>
               ))}
             </div>
-            <button className="play ghost" onClick={() => setScreen("menu")}>BACK</button>
+            <button className="play ghost" onClick={() => setScreen("menu")}>Back</button>
           </div>
         )}
 
         {screen === "themes" && (
           <div className="overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">CANVAS</h1>
+            <h1 className="title small">Canvas</h1>
             <p className="tag">the surface you paint on — light or dark</p>
-            <p className="tag drops-line">🎨 {save.drops} paint drops earned</p>
+            <p className="tag drops-line">{save.drops} paint drops earned</p>
             <div className="swatches">
               {THEMES.map((t) => {
                 const owned = save.unlocked.includes(t.id);
@@ -830,25 +868,25 @@ export default function PaintrisGame() {
                       <span className="swatch-name">{t.name}</span>
                       <span className={`swatch-status${selected ? " on" : ""}${!owned && affordable ? " cost" : ""}`}>
                         {selected
-                          ? "✓ IN USE"
+                          ? "✓ in use"
                           : owned
-                            ? "TAP TO USE"
+                            ? "tap to use"
                             : affordable
-                              ? `BUY · ${t.cost} DROPS`
-                              : `🔒 ${t.cost} DROPS`}
+                              ? `buy for ${t.cost} drops`
+                              : `locked, ${t.cost} drops`}
                       </span>
                     </span>
                   </button>
                 );
               })}
             </div>
-            <button className="play ghost" onClick={() => setScreen("menu")}>BACK</button>
+            <button className="play ghost" onClick={() => setScreen("menu")}>Back</button>
           </div>
         )}
 
         {screen === "settings" && (
           <div className="overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">SETTINGS</h1>
+            <h1 className="title small">Settings</h1>
             <div className="settings-list">
               {soundSettings}
               <button
@@ -856,7 +894,7 @@ export default function PaintrisGame() {
                 onClick={() => updateSave((prev) => ({ ...prev, reducedMotion: !prev.reducedMotion }))}
               >
                 <span className="setting-text">
-                  <span className="setting-name">🍃 Calm motion</span>
+                  <span className="setting-name">Calm motion</span>
                   <small>gentler splashes, fewer sparks</small>
                 </span>
                 <span className="toggle" aria-hidden>
@@ -865,32 +903,32 @@ export default function PaintrisGame() {
               </button>
               <button className="setting-row" onClick={() => setScreen("themes")}>
                 <span className="setting-text">
-                  <span className="setting-name">🎨 Canvas</span>
+                  <span className="setting-name">Canvas</span>
                   <small>currently {theme.name}</small>
                 </span>
                 <span className="setting-go">›</span>
               </button>
             </div>
-            <button className="play ghost" onClick={() => setScreen("menu")}>BACK</button>
+            <button className="play ghost" onClick={() => setScreen("menu")}>Back</button>
           </div>
         )}
 
         {screen === "rules" && (
           <div className="overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">HOW TO PLAY</h1>
+            <h1 className="title small">How to play</h1>
             <div className="rules-sheet">{scoringRules}</div>
-            <button className="play ghost" onClick={() => setScreen("menu")}>BACK</button>
+            <button className="play ghost" onClick={() => setScreen("menu")}>Back</button>
           </div>
         )}
 
         {screen === "scores" && (() => {
-          const puzzleTabs = PUZZLES.map((p) => ({ key: `puzzle-${p.id}`, label: p.name.toUpperCase() }));
+          const puzzleTabs = PUZZLES.map((p) => ({ key: `puzzle-${p.id}`, label: p.name }));
           const tabs = [...SCORE_TABS, ...puzzleTabs];
           const activeKey = scoreTab === "daily" ? dailyKey() : scoreTab;
           const rows = save.scores[activeKey] ?? [];
           return (
             <div className="overlay" style={{ background: theme.overlay }}>
-              <h1 className="title small">HIGH SCORES</h1>
+              <h1 className="title small">High scores</h1>
               <div className="tabs">
                 {tabs.map((t) => (
                   <button
@@ -915,14 +953,14 @@ export default function PaintrisGame() {
                 })}
               </ol>
               {scoreTab === "daily" && <p className="tag small-tag">today&apos;s board · resets daily</p>}
-              <button className="play ghost" onClick={() => setScreen("menu")}>BACK</button>
+              <button className="play ghost" onClick={() => setScreen("menu")}>Back</button>
             </div>
           );
         })()}
 
         {screen === "name" && (
           <div className="overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">NEW HIGH SCORE</h1>
+            <h1 className="title small">New high score</h1>
             <p className="tag">{result.score.toLocaleString()} points · enter your initials</p>
             <div className="initials">
               {initials.map((ch, i) => (
@@ -934,26 +972,26 @@ export default function PaintrisGame() {
               ))}
             </div>
             <p className="tag small-tag">type, or use ↑ ↓ ← → · enter to confirm</p>
-            <button className="play" onClick={submitName}>SUBMIT</button>
+            <button className="play" onClick={submitName}>Sign it</button>
           </div>
         )}
 
         {screen === "over" && (
           <div className="overlay" style={{ background: theme.overlay }}>
             <h1 className="title small">{overTitle[result.kind]}</h1>
-            <p className="tag">score {result.score} · best {result.best}</p>
+            <p className="tag">score {result.score.toLocaleString()} · best {result.best.toLocaleString()}</p>
             <p className="tag">+{result.earned} paint drops</p>
             <button className="play" onClick={() => startGame(setupRef.current)}>
-              {result.kind === "win" ? "PAINT MORE" : "PAINT AGAIN"}
+              {result.kind === "win" ? "Paint more" : "Paint again"}
             </button>
             <div className="over-links">
               <button className="play ghost" onClick={() => {
                 setScoreTab(setup.mode === "puzzle" && setup.puzzle ? `puzzle-${setup.puzzle.id}` : setup.mode);
                 setScreen("scores");
               }}>
-                🏆 SCORES
+                Scores
               </button>
-              <button className="play ghost" onClick={() => { engineRef.current = null; setHud(emptyHud); setScreen("menu"); }}>MENU</button>
+              <button className="play ghost" onClick={() => { engineRef.current = null; setHud(emptyHud); setScreen("menu"); }}>Menu</button>
             </div>
             <a className="credit" href="https://zaney.dev" target="_blank" rel="noopener noreferrer">
               a game by zaney.dev
@@ -964,30 +1002,46 @@ export default function PaintrisGame() {
 
       <aside className="panel">
         <div className="stat">
-          <label>{playing || screen === "over" ? MODE_LABEL[setup.mode] : "SCORE"}</label>
-          <div className="val">{hud.score}</div>
+          <label>{playing || screen === "over" ? MODE_LABEL[setup.mode] : "Score"}</label>
+          <div className="val">{hud.score.toLocaleString()}</div>
         </div>
         <div className="previews">
           <div className="stat">
-            <label>NEXT</label>
-            <canvas ref={nextRef} width={64} height={40} />
+            <label>Next</label>
+            <canvas ref={nextRef} width={128} height={80} />
           </div>
           <div className="stat">
-            <label>HOLD</label>
-            <canvas ref={holdRef} width={64} height={40} />
+            <label>Hold</label>
+            <canvas ref={holdRef} width={128} height={80} />
           </div>
         </div>
+        <div className="panel-actions">
+          <button className="endbtn sound-btn" onClick={cyclePack} title="Change sound pack"
+            aria-label={`Sound: ${PACKS.find((p) => p.id === save.soundPack)?.name}. Tap to change.`}>
+            <span className="act-label">sound</span>{" "}
+            {PACKS.find((p) => p.id === save.soundPack)?.name.toLowerCase()}
+          </button>
+          {playing && (
+            <button className="endbtn" onClick={() => { pausedRef.current = true; setPaused(true); sfxRef.current.suspend(); }}>
+              pause
+            </button>
+          )}
+          {/* on phones this lives in the pause menu, to keep the row short */}
+          {playing && (
+            <button className="endbtn end-only-wide" onClick={() => endGameRef.current("end")}>end session</button>
+          )}
+        </div>
         {hud.level > 0 && (playing || screen === "over") && (
-          <div className="stat">
-            <label>LEVEL {hud.level}</label>
+          <div className="stat level-stat">
+            <label>Level {hud.level}</label>
             <div className="bar">
               <span style={{ width: `${hud.levelPct}%`, background: "currentColor" }} />
             </div>
           </div>
         )}
         {hud.piecesLeft != null && playing && (
-          <div className="stat">
-            <label>PIECES LEFT</label>
+          <div className="stat pieces-stat">
+            <label>Pieces left</label>
             <div className="val">{hud.piecesLeft}</div>
           </div>
         )}
@@ -1009,19 +1063,12 @@ export default function PaintrisGame() {
           </div>
         )}
         <div className="box">
-          <h3 className="box-title">CONTROLS</h3>
-          <ul className="keylist">
-            <li><span className="keys"><kbd>←</kbd><kbd>→</kbd></span> move</li>
-            <li><span className="keys"><kbd>↑</kbd></span> rotate</li>
-            <li><span className="keys"><kbd>↓</kbd></span> soft drop</li>
-            <li><span className="keys"><kbd>space</kbd></span> slam down</li>
-            <li><span className="keys"><kbd>C</kbd></span> hold piece</li>
-            <li><span className="keys"><kbd>esc</kbd></span> end session</li>
-          </ul>
+          <h3 className="box-title">Controls</h3>
+          {controlsList}
         </div>
 
         <div className="box">
-          <h3 className="box-title">HOW TO SCORE</h3>
+          <h3 className="box-title">How to score</h3>
 
           {scoringRules}
         </div>
@@ -1038,20 +1085,6 @@ export default function PaintrisGame() {
             {btn("⤓ drop", () => engineRef.current?.hardDrop())}
             {btn("⇄ hold", () => engineRef.current?.hold())}
           </div>
-        </div>
-        <div className="panel-actions">
-          <button className="endbtn" onClick={cyclePack} title="Change sound pack">
-            {save.soundPack === "off" ? "🔇" : save.soundPack === "zen" ? "🎐" : "🔊"}{" "}
-            {PACKS.find((p) => p.id === save.soundPack)?.name.toLowerCase()}
-          </button>
-          {playing && (
-            <button className="endbtn" onClick={() => { pausedRef.current = true; setPaused(true); sfxRef.current.suspend(); }}>
-              ❙❙ pause
-            </button>
-          )}
-          {playing && (
-            <button className="endbtn" onClick={() => endGameRef.current("end")}>■ end session</button>
-          )}
         </div>
       </aside>
     </div>

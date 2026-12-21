@@ -7,12 +7,12 @@ const config: CapacitorConfig = {
   appId: "dev.zaney.paintris",
   appName: "Paintris",
   webDir: "out",
-  backgroundColor: "#0b0a12",
+  backgroundColor: "#17130f",
   ios: {
     // The page handles the notch and home indicator itself with
     // env(safe-area-inset-*), so the web view runs edge to edge.
     contentInset: "never",
-    backgroundColor: "#0b0a12",
+    backgroundColor: "#17130f",
     allowsLinkPreview: false,
   },
 };

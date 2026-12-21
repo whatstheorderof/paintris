@@ -90,7 +90,7 @@ async function shoot(baseUrl, size) {
   // A first run usually makes the top five, which asks for initials before
   // the menu. Step through whatever comes up until the main menu is back.
   for (let i = 0; i < 6 && !(await button("PUZZLE").isVisible()); i++) {
-    for (const t of ["SUBMIT", "MENU", "BACK"]) {
+    for (const t of ["Sign it", "Submit", "Menu", "Back"]) {
       if (await button(t).isVisible()) { await button(t).click(); break; }
     }
     await sleep(500);

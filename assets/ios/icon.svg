@@ -5,8 +5,8 @@
        blue makes purple, as in the game), dripping into a pool below. -->
   <defs>
     <radialGradient id="bg" cx="50%" cy="34%" r="80%">
-      <stop offset="0" stop-color="#211b31"/>
-      <stop offset="1" stop-color="#0b0a12"/>
+      <stop offset="0" stop-color="#2c241d"/>
+      <stop offset="1" stop-color="#17130f"/>
     </radialGradient>
     <linearGradient id="row" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="874" y2="0">
       <stop offset="0.12" stop-color="#ec3f55"/>

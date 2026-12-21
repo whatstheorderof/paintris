@@ -136,8 +136,14 @@ The same game ships as an iPhone app through Capacitor. See
 
 Next.js · TypeScript · PixiJS · Capacitor · Vercel Analytics
 
-Type is Bungee for signage and Space Grotesk for reading text, both self-hosted
-through `next/font` so there's no request to a font CDN at runtime.
+Type is Fraunces (with its soft, wonky axes) for the wordmark and headings and
+Instrument Sans for reading text, both self-hosted through `next/font` so
+there's no request to a font CDN at runtime.
+
+The look is a painter's studio rather than an app: a warm umber page with paper
+grain, modes as numbered paint-counter chips, ink-on-paper buttons with
+slightly uneven corners, and falling pieces drawn as one slab of paint with a
+drip, not as separate glossy tiles.
 
 ## Licence
 

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0b0a12"/>
+  <rect width="64" height="64" rx="14" fill="#17130f"/>
   <!-- an O-tetromino of wet paint, one colour per block -->
   <rect x="10" y="10" width="21" height="21" rx="5" fill="#e5344a"/>
   <rect x="33" y="10" width="21" height="21" rx="5" fill="#f7c948"/>
