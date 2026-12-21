@@ -101,6 +101,14 @@ html.native .nav-head {
   align-items: center;
   margin-bottom: 6px;
 }
+/* scrolled content must not show through the title or behind the notch */
+html.native .nav-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-16px - var(--safe-t)) -20px -14px;
+  background: linear-gradient(var(--page) calc(100% - 14px), transparent);
+}
 html.native .nav-head .title { justify-content: center; }
 html.native .overlay:has(.nav-head) { justify-content: flex-start; }
 
@@ -138,8 +146,8 @@ html.native :is(.home, .onboard) .title {
   letter-spacing: 0;
 }
 /* the drips hang from the stems of this typeface */
-html.native :is(.home, .onboard) .drip.runs::after { left: 24%; top: 88%; width: 7px; height: 8px; }
-html.native :is(.home, .onboard) .drip.runs::before { left: calc(24% - 1px); top: calc(88% + 5px); width: 9px; height: 9px; }
+html.native :is(.home, .onboard) .drip.runs::after { left: 15%; top: 88%; width: 7px; height: 8px; }
+html.native :is(.home, .onboard) .drip.runs::before { left: calc(15% - 1px); top: calc(88% + 5px); width: 9px; height: 9px; }
 html.native .tiles {
   flex: 0 1 auto;
   width: 100%;
@@ -187,7 +195,16 @@ html.native .panel { order: -1; width: 100%; gap: 8px; }
 html.native .hud { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
 html.native .hud-score { flex: 1; min-width: 0; padding-left: 6px; }
 html.native .hud-score .val { font-size: 28px; font-weight: 800; }
-html.native .hud label { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 0.7; }
+html.native .hud label { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 0.8; }
+html.native :is(.level-stat, .pieces-stat, .target) label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+html.native .target label::first-letter { text-transform: uppercase; }
+html.native .combo span { display: block; line-height: 1; }
 html.native .slot {
   font: inherit;
   color: inherit;
@@ -215,9 +232,9 @@ html.native .wrap .board canvas {
   max-width: none;
   max-height: none;
 }
-html.native .wrap.extra .board canvas { --chrome: 124px; }
+html.native .wrap.extra .board canvas { --chrome: 130px; }
 html.native .wrap.with-buttons .board canvas { --chrome: 200px; }
-html.native .wrap.with-buttons.extra .board canvas { --chrome: 246px; }
+html.native .wrap.with-buttons.extra .board canvas { --chrome: 252px; }
 html.native .wrap.menus .board canvas { --chrome: 0px; }
 
 /* the optional buttons sit under the board, not up with the score */
@@ -328,9 +345,22 @@ html.native .swatch-name { font-size: 16px; }
 html.native .toggle { width: 51px; height: 31px; padding: 2px; }
 html.native .knob { width: 27px; height: 27px; }
 html.native .tabs { gap: 4px 18px; }
-html.native .tab { font-size: 16px; min-height: 44px; opacity: 0.65; }
+html.native .tab { font-size: 16px; min-width: 44px; min-height: 44px; opacity: 0.8; }
 html.native .tab.on { opacity: 1; }
-html.native .pause-panel { background: none; border: 0; padding: 0; max-height: none; flex: 0 1 auto; }
+/* The title, Resume and End session stay put; only the middle changes. It
+   fades out at the bottom, so cut-off text reads as "there's more". */
+html.native .paused-overlay { justify-content: flex-start; overflow: hidden; }
+html.native .paused-overlay > :not(.pause-panel) { flex-shrink: 0; }
+html.native .pause-panel {
+  background: none;
+  border: 0;
+  padding: 0 0 28px;
+  max-height: none;
+  flex: 1 1 0;
+  min-height: 0;
+  mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+}
 html.native .pause-panel .setting-row { width: 100%; margin-top: 10px; }
 html.native .pause-panel .gestures { padding: 10px 6px 14px; }
 html.native .paused-overlay .play:not(.ghost) { width: 100%; max-width: 460px; }
@@ -345,14 +375,30 @@ html.native .mode-btn::before { height: 30px; margin: 0 -14px 10px; }
 html.native .chip-no { display: none; }
 html.native .chip-name { font-size: 19px; }
 html.native .mode-btn small, html.native .mode-btn .best { font-size: 13px; }
-html.native .mode-btn .best { opacity: 0.65; }
+html.native .mode-btn .best { opacity: 0.8; }
+html.native .puzzle-list .mode-btn::before { height: 72px; }
 
+html.native .ctl .icon { margin: 0 auto; }
 html.native .ctl.word { font-size: 18px; }
 
 html.native .slotwrap .arrow { font-size: 20px; min-width: 60px; min-height: 48px; opacity: 0.7; }
 html.native .slotwrap .letter { width: 72px; height: 80px; font-size: 40px; border-radius: 16px; border-bottom: 0; }
 html.native .slotwrap.on .letter { box-shadow: inset 0 0 0 2px currentColor; }
-html.native .credit { font-size: 14px; }
+html.native .credit { font-size: 14px; opacity: 0.8; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+html.native .end-screen .play { width: 100%; max-width: 360px; }
+html.native .over-links { width: 100%; max-width: 360px; }
+html.native .end-score { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 14px; }
+html.native .end-score b { font-size: 60px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+html.native .end-score span { font-size: 17px; opacity: 0.8; }
+
+/* secondary text has to be readable on every canvas, light ones included */
+html.native :is(.setting-text small, .pack small, .block-note, .rule-note, .swatch-status, .mode-btn small) { opacity: 0.8; }
+html.native .pack { opacity: 1; }
+html.native .setting-go { opacity: 0.8; }
+html.native .rule-step b { opacity: 1; }
+html.native .scoretable .rank { font-size: 14px; opacity: 0.8; }
+html.native .scoretable li.blank { opacity: 0.6; }
+html.native .scoretable li { font-size: 19px; padding: 13px 6px; }
 html.native .flooding { font-size: 14px; }
 
 /* ---- the full game ---- */
@@ -396,7 +442,7 @@ html.native .paywall-body {
   width: 100%;
   max-width: 400px;
 }
-html.native .paywall h2 { font-size: 34px; font-weight: 800; line-height: 1.12; text-align: left; }
+html.native .paywall h2 { text-wrap: balance; font-size: 34px; font-weight: 800; line-height: 1.12; text-align: left; }
 html.native .paywall ul { list-style: none; display: flex; flex-direction: column; gap: 16px; text-align: left; }
 html.native .paywall li { font-size: 17px; line-height: 1.35; }
 html.native .paywall li b { display: block; font-size: 20px; }

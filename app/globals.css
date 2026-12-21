@@ -193,7 +193,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.play:hover { transform: translateY(-1px); }
+@media (hover: hover) { .play:hover { transform: translateY(-1px); } }
 .play:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 40%, transparent); }
 
 .play.ghost {
@@ -209,7 +209,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   padding: 7px 20px;
 }
 
-.play.ghost:hover { background: var(--wash); transform: none; }
+@media (hover: hover) { .play.ghost:hover { background: var(--wash); transform: none; } }
 
 .credit {
   position: absolute;
@@ -226,7 +226,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   font-family: var(--display);
 }
 
-.credit:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .credit:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---- paint chips (mode cards) ---- */
 
@@ -267,8 +267,8 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   background: var(--chip, #888);
 }
 
-.mode-btn:hover { background: var(--wash-strong); transform: translateY(-2px) rotate(-0.4deg); }
-.mode-btn:nth-child(even):hover { transform: translateY(-2px) rotate(0.4deg); }
+@media (hover: hover) { .mode-btn:hover { background: var(--wash-strong); transform: translateY(-2px) rotate(-0.4deg); } }
+@media (hover: hover) { .mode-btn:nth-child(even):hover { transform: translateY(-2px) rotate(0.4deg); } }
 
 .chip-no {
   position: absolute;
@@ -330,7 +330,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   text-underline-offset: 5px;
 }
 
-.side-btn:hover { opacity: 1; text-decoration-color: currentColor; text-decoration-style: wavy; }
+@media (hover: hover) { .side-btn:hover { opacity: 1; text-decoration-color: currentColor; text-decoration-style: wavy; } }
 
 .drops-line { font-weight: 600; opacity: 0.9; }
 
@@ -345,6 +345,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 }
 
 .swatch {
+  align-items: stretch; /* iPhone buttons otherwise shrink their contents */
   font: inherit;
   color: inherit;
   background: var(--wash);
@@ -358,7 +359,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   text-align: left;
 }
 
-.swatch:hover { background: var(--wash-strong); }
+@media (hover: hover) { .swatch:hover { background: var(--wash-strong); } }
 .swatch.selected { border-color: currentColor; background: var(--wash-strong); }
 .swatch.locked { opacity: 0.5; cursor: not-allowed; }
 
@@ -412,7 +413,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   text-align: left;
 }
 
-.setting-row:hover { background: var(--wash-strong); }
+@media (hover: hover) { .setting-row:hover { background: var(--wash-strong); } }
 
 .setting-text { display: flex; flex-direction: column; gap: 2px; }
 .setting-name { font-size: 16px; font-weight: 600; }
@@ -433,6 +434,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .pack-list { display: flex; flex-direction: column; gap: 4px; }
 
 .pack {
+  align-items: stretch; /* iPhone buttons otherwise shrink their contents */
   font: inherit;
   color: inherit;
   background: transparent;
@@ -447,7 +449,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   opacity: 0.6;
 }
 
-.pack:hover { opacity: 0.9; background: var(--wash); }
+@media (hover: hover) { .pack:hover { opacity: 0.9; background: var(--wash); } }
 .pack.on { opacity: 1; border-color: var(--line-strong); background: var(--wash-strong); }
 .pack-name { font-size: 13px; font-weight: 600; }
 .pack small { font-size: 10px; opacity: 0.7; }
@@ -515,6 +517,8 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 }
 
 .combo span { font-size: 0.7em; opacity: 0.85; }
+/* white paint-on-white can't be read, so light canvases get ink instead */
+.light .combo { color: var(--ink); text-shadow: 2px 3px 0 var(--page); }
 
 @keyframes pop {
   0% { transform: scale(0.6) rotate(-6deg); opacity: 0; }
@@ -773,7 +777,7 @@ kbd {
   opacity: 0.55;
 }
 
-.tab:hover { opacity: 0.9; }
+@media (hover: hover) { .tab:hover { opacity: 0.9; } }
 .tab.on { opacity: 1; border-bottom-color: currentColor; }
 
 /* ---- high score board ---- */
@@ -826,7 +830,7 @@ kbd {
   padding: 6px 10px;
 }
 
-.slotwrap .arrow:hover { opacity: 1; }
+@media (hover: hover) { .slotwrap .arrow:hover { opacity: 1; } }
 
 .slotwrap .letter {
   font-family: var(--display);
@@ -897,7 +901,7 @@ kbd {
   cursor: pointer;
 }
 
-.endbtn:hover { opacity: 1; background: var(--wash); }
+@media (hover: hover) { .endbtn:hover { opacity: 1; background: var(--wash); } }
 .endbtn .act-label { opacity: 0.6; }
 
 /* A mouse and keyboard don't need on-screen buttons. */

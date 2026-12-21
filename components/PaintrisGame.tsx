@@ -112,6 +112,8 @@ export default function PaintrisGame() {
   const screenRef = useRef<Screen>("menu");
 
   const [screen, setScreenState] = useState<Screen>("menu");
+  const backTo = useRef<Screen>("menu");
+  const backRef = useRef(() => {});
   // start from defaults so SSR and first client render agree, then hydrate
   // the real save from localStorage after mount
   const [save, setSave] = useState<SaveData>(defaultSave);
@@ -669,14 +671,39 @@ export default function PaintrisGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
+  // App only: swipe in from the left edge to go back, as everywhere on iPhone.
+  const swipeBack = IS_NATIVE && !paywall && ["themes", "puzzles", "settings", "scores", "rules"].includes(screen);
+  useEffect(() => {
+    if (!swipeBack) return;
+    let from: { x: number; y: number } | null = null;
+    const start = (ev: TouchEvent) => {
+      const t = ev.touches[0];
+      from = ev.touches.length === 1 && t.clientX < 28 ? { x: t.clientX, y: t.clientY } : null;
+    };
+    const end = (ev: TouchEvent) => {
+      if (!from) return;
+      const t = ev.changedTouches[0];
+      const dx = t.clientX - from.x;
+      if (dx > 70 && dx > 2 * Math.abs(t.clientY - from.y)) backRef.current();
+      from = null;
+    };
+    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchend", end);
+    return () => {
+      window.removeEventListener("touchstart", start);
+      window.removeEventListener("touchend", end);
+    };
+  }, [swipeBack]);
+
   const btn = (label: string, fn: () => void, hold?: (on: boolean) => void) => (
     <button
       className={`ctl${/[a-z]/.test(label) ? " word" : ""}`}
+      aria-label={({ "←": "Move left", "→": "Move right", "⟳": "Turn" } as Record<string, string>)[label]}
       onPointerDown={(ev) => { ev.preventDefault(); hold ? hold(true) : fn(); }}
       onPointerUp={() => hold?.(false)}
       onPointerLeave={() => hold?.(false)}
     >
-      {label}
+      {IS_NATIVE && label === "⟳" ? <Icon name="tap" /> : label}
     </button>
   );
 
@@ -746,7 +773,16 @@ export default function PaintrisGame() {
   );
 
   // The app has a back button at the top left, where iPhone players expect it.
-  const backToMenu = () => setScreen("menu");
+  // Canvas can be opened from Settings, and Scores from the end of a game, so
+  // there Back returns to where you came from.
+  const backToMenu = () => {
+    setScreen(IS_NATIVE ? backTo.current : "menu");
+    backTo.current = "menu";
+  };
+  backRef.current = backToMenu;
+  // The app paints its screens in the page colour, so the pinned header and
+  // the area behind the notch blend in.
+  const screenBg = IS_NATIVE ? theme.page : theme.overlay;
   const heading = (text: string) => IS_NATIVE ? (
     <header className="nav-head">
       <button className="round-btn" onClick={backToMenu} aria-label="Back"><Icon name="back" /></button>
@@ -758,8 +794,7 @@ export default function PaintrisGame() {
   );
 
   // Shared between the settings screen and the pause menu.
-  const soundSettings = (
-    <>
+  const audioSwitch = (
       <button className={`setting-row${audioOn ? " on" : ""}`} role="switch" aria-checked={audioOn} onClick={toggleAudio}>
         <span className="setting-text">
           <span className="setting-name">Audio</span>
@@ -769,6 +804,9 @@ export default function PaintrisGame() {
           <span className="knob" />
         </span>
       </button>
+  );
+  const soundPacks = (
+    <>
       <div className="setting-block">
         <span className="setting-name">Sound</span>
         <div className="pack-list">
@@ -888,7 +926,7 @@ export default function PaintrisGame() {
                 </>
               )}
               {pauseTab === "scoring" && scoringRules}
-              {pauseTab === "sound" && <div className="settings-list">{soundSettings}</div>}
+              {pauseTab === "sound" && <div className="settings-list">{audioSwitch}{soundPacks}</div>}
             </div>
 
             <button className="play ghost" onClick={() => { resume(); endGameRef.current("end"); }}>
@@ -931,7 +969,7 @@ export default function PaintrisGame() {
                 name: "Puzzle", blurb: "paint to order", color: "#9b4fd6", best: 0, shut: locked("modes", "puzzle"),
                 go: () => locked("modes", "puzzle") ? setPaywall(true) : setScreen("puzzles"),
               }].map((t) => (
-                <button key={t.name} className="tile" style={{ backgroundColor: TILE_TINT[t.color] ?? t.color }} onClick={t.go}>
+                <button key={t.name} className="tile" aria-label={t.shut ? `${t.name}, in the full game` : undefined} style={{ backgroundColor: TILE_TINT[t.color] ?? t.color }} onClick={t.go}>
                   {t.shut && <Icon name="lock" />}
                   <span className="tile-name">{t.name}</span>
                   <span className="tile-blurb">{t.best ? `best ${t.best.toLocaleString()}` : t.blurb}</span>
@@ -991,17 +1029,19 @@ export default function PaintrisGame() {
         )}
 
         {screen === "puzzles" && (
-          <div className="overlay" style={{ background: theme.overlay }}>
+          <div className="overlay" style={{ background: screenBg }}>
             {heading("Puzzles")}
-            <div className="menu-modes">
+            <div className="menu-modes puzzle-list">
               {PUZZLES.map((p) => (
                 <button key={p.id} className="mode-btn"
-                  style={{ ["--chip" as string]: `rgb(${RGB[p.targets[0].color].join(",")})` }}
+                  style={{ ["--chip" as string]: IS_NATIVE && p.targets.length > 1
+                    ? `linear-gradient(100deg, ${p.targets.map((tg, i) => `rgb(${RGB[tg.color].join(",")}) ${i * 50}% ${i * 50 + 50}%`).join(", ")})`
+                    : `rgb(${RGB[p.targets[0].color].join(",")})` }}
                   onClick={() => startGame({ mode: "puzzle", puzzle: p })}>
                   <span className="chip-no">No. {String(p.id).padStart(2, "0")}</span>
                   <span className="chip-name">{save.puzzlesDone.includes(p.id) ? "✓ " : ""}{p.name}</span>
                   <small>
-                    {p.targets.map((tg) => `${tg.pct}% ${COLOR_NAMES[tg.color]}`).join(" + ")} · {p.budget} pieces
+                    {p.targets.map((tg) => `${tg.pct}% ${COLOR_NAMES[tg.color]}`).join(" + ")}{IS_NATIVE ? <br /> : " · "}{p.budget} pieces
                   </small>
                   <em className="best">
                     {save.best[`puzzle-${p.id}`] ? `best ${save.best[`puzzle-${p.id}`].toLocaleString()}` : "not solved yet"}
@@ -1014,7 +1054,7 @@ export default function PaintrisGame() {
         )}
 
         {screen === "themes" && (
-          <div className="overlay" style={{ background: theme.overlay }}>
+          <div className="overlay" style={{ background: screenBg }}>
             {heading("Canvas")}
             <p className="tag">the surface you paint on — light or dark</p>
             {!IS_NATIVE && <p className="tag drops-line">{save.drops} paint drops earned</p>}
@@ -1070,11 +1110,21 @@ export default function PaintrisGame() {
         )}
 
         {screen === "settings" && (
-          <div className="overlay" style={{ background: theme.overlay }}>
+          <div className="overlay" style={{ background: screenBg }}>
             {heading("Settings")}
             <div className="settings-list">
-              {soundSettings}
+              {/* the short switches first, so nothing hides below the long lists */}
+              {audioSwitch}
+              {!IS_NATIVE && soundPacks}
               {IS_NATIVE && touchSettings}
+              {toggleRow("reducedMotion", "Calm motion", "gentler splashes, fewer sparks")}
+              <button className="setting-row" onClick={() => { backTo.current = "settings"; setScreen("themes"); }}>
+                <span className="setting-text">
+                  <span className="setting-name">Canvas</span>
+                  <small>currently {theme.name}</small>
+                </span>
+                <span className="setting-go">›</span>
+              </button>
               {IS_NATIVE && (
                 <>
                   <button className="setting-row" disabled={store.full} onClick={() => setPaywall(true)}>
@@ -1089,21 +1139,14 @@ export default function PaintrisGame() {
                   )}
                 </>
               )}
-              {toggleRow("reducedMotion", "Calm motion", "gentler splashes, fewer sparks")}
-              <button className="setting-row" onClick={() => setScreen("themes")}>
-                <span className="setting-text">
-                  <span className="setting-name">Canvas</span>
-                  <small>currently {theme.name}</small>
-                </span>
-                <span className="setting-go">›</span>
-              </button>
+              {IS_NATIVE && soundPacks}
             </div>
             {backButton}
           </div>
         )}
 
         {screen === "rules" && (
-          <div className="overlay" style={{ background: theme.overlay }}>
+          <div className="overlay" style={{ background: screenBg }}>
             {heading("How to play")}
             {IS_NATIVE && <div className="rules-sheet">{controlsList}</div>}
             <div className="rules-sheet">{scoringRules}</div>
@@ -1117,7 +1160,7 @@ export default function PaintrisGame() {
           const activeKey = scoreTab === "daily" ? dailyKey() : scoreTab;
           const rows = save.scores[activeKey] ?? [];
           return (
-            <div className="overlay" style={{ background: theme.overlay }}>
+            <div className="overlay" style={{ background: screenBg }}>
               {heading("High scores")}
               <div className="tabs">
                 {tabs.map((t) => (
@@ -1149,15 +1192,15 @@ export default function PaintrisGame() {
         })()}
 
         {screen === "name" && (
-          <div className="overlay" style={{ background: theme.overlay }}>
+          <div className="overlay" style={{ background: screenBg }}>
             <h1 className="title small">New high score</h1>
             <p className="tag">{result.score.toLocaleString()} points · enter your initials</p>
             <div className="initials">
               {initials.map((ch, i) => (
                 <div key={i} className={`slotwrap${slot === i ? " on" : ""}`}>
-                  <button className="arrow" onClick={() => bumpLetter(i, 1)} aria-label="previous letter">▲</button>
+                  <button className="arrow" onClick={() => bumpLetter(i, 1)} aria-label="next letter">▲</button>
                   <button className="letter" onClick={() => gotoSlot(i)}>{ch === " " ? "_" : ch}</button>
-                  <button className="arrow" onClick={() => bumpLetter(i, -1)} aria-label="next letter">▼</button>
+                  <button className="arrow" onClick={() => bumpLetter(i, -1)} aria-label="previous letter">▼</button>
                 </div>
               ))}
             </div>
@@ -1167,9 +1210,17 @@ export default function PaintrisGame() {
         )}
 
         {screen === "over" && (
-          <div className="overlay" style={{ background: theme.overlay }}>
+          <div className="overlay end-screen" style={{ background: screenBg }}>
             <h1 className="title small">{overTitle[result.kind]}</h1>
-            <p className="tag">score {result.score.toLocaleString()} · best {result.best.toLocaleString()}</p>
+            {IS_NATIVE ? (
+              <div className="end-score">
+                <b>{result.score.toLocaleString()}</b>
+                <span>{result.score > 0 && result.score >= result.best ? "your best yet"
+                  : result.best > 0 ? `best ${result.best.toLocaleString()}` : "no best score yet"}</span>
+              </div>
+            ) : (
+              <p className="tag">score {result.score.toLocaleString()} · best {result.best.toLocaleString()}</p>
+            )}
             {!IS_NATIVE && <p className="tag">+{result.earned} paint drops</p>}
             <button className="play" onClick={() => startGame(setupRef.current)}>
               {result.kind === "win" ? "Paint more" : "Paint again"}
@@ -1177,6 +1228,7 @@ export default function PaintrisGame() {
             <div className="over-links">
               <button className="play ghost" onClick={() => {
                 setScoreTab(setup.mode === "puzzle" && setup.puzzle ? `puzzle-${setup.puzzle.id}` : setup.mode);
+                backTo.current = "over";
                 setScreen("scores");
               }}>
                 Scores

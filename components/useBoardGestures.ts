@@ -8,6 +8,9 @@ const SLOP = 10; // px a finger may wander and still count as a tap
 const TAP_MS = 350;
 const GAIN = 1.15; // the piece runs slightly ahead, so edges are a short reach
 const FLICK = 0.75; // px per ms at lift-off that turns a drag into a flick
+// Dragging up does nothing else, so an unhurried swipe can still mean hold.
+const SWIPE_UP = 0.3;
+const SWIPE_MS = 500; // or one short upward stroke, even if it ends slowly
 const FLICK_MIN = 36; // px a flick has to cover
 
 interface Drag {
@@ -104,7 +107,7 @@ export function useBoardGestures(
     const from = d.track[0];
     const speed = (y - from.y) / Math.max(1, t - from.t);
     if (speed > FLICK) { e.hardDrop(); haptic("medium"); }
-    else if (speed < -FLICK) { e.hold(); haptic("light"); }
+    else if (speed < -SWIPE_UP || (dy < 0 && t - d.t0 < SWIPE_MS)) { e.hold(); haptic("light"); }
   };
 
   const onPointerCancel = (ev: PointerEvent) => {
