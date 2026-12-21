@@ -43,3 +43,16 @@ html.native body:has(.info-page) { -webkit-user-select: text; user-select: text;
 .info-page a { color: #b48cf2; }
 .info-page .info-back { text-decoration: none; font-size: 14px; }
 .info-page .info-date { font-size: 13px; opacity: 0.6; }
+
+/* Website only: the menu's pointer to the iPhone app page (/app). */
+.app-link {
+  font-size: 13px;
+  color: inherit;
+  opacity: 0.75;
+  text-underline-offset: 3px;
+}
+.app-link:hover { opacity: 1; }
+.info-page .info-icon { display: block; border-radius: 26px; margin: 18px 0 4px; }
+.info-page .info-lead { font-size: 19px; opacity: 1; }
+.info-page ul { margin: 8px 0 8px 20px; }
+.info-page li { margin: 4px 0; opacity: 0.9; }

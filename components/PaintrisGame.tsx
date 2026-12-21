@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GAME_NAME } from "@/lib/brand";
+import { GAME_NAME, IS_NATIVE } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { Sfx, PACKS, AMBIENCES, type PackId, type AmbienceId } from "@/lib/sfx";
@@ -809,6 +809,8 @@ export default function PaintrisGame() {
               <button className="side-btn" onClick={() => setScreen("themes")}>Canvas</button>
               <button className="side-btn" onClick={() => setScreen("settings")}>Settings</button>
             </nav>
+            {/* The website points to the iPhone app, which is called Paint Pour. */}
+            {!IS_NATIVE && <a className="app-link" href="/app">Coming to iPhone as Paint Pour</a>}
             <a className="credit" href="https://zaney.dev" target="_blank" rel="noopener noreferrer">
               a game by zaney.dev
             </a>
