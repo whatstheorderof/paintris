@@ -1,0 +1,22 @@
+import SwiftUI
+import Capacitor
+
+@main
+struct CapacitorApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+
+    var body: some Scene {
+        WindowGroup {
+            CapacitorView()
+                .ignoresSafeArea()
+                // A game screen: no clock or battery over the board.
+                .statusBarHidden(true)
+                .onOpenURL { url in
+                    SceneDelegateProxy.shared.handle(openURL: url)
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    SceneDelegateProxy.shared.handle(userActivity: activity)
+                }
+        }
+    }
+}

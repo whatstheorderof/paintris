@@ -127,9 +127,14 @@ it falls back to plain 2D canvas.
 Progress lives in `localStorage` under `paintris-save-v1` — scores, unlocked
 canvases, drops and settings.
 
+## iPhone app
+
+The same game ships as an iPhone app through Capacitor. See
+[docs/ios.md](docs/ios.md) for building, running and releasing it.
+
 ## Stack
 
-Next.js · TypeScript · PixiJS · Vercel Analytics
+Next.js · TypeScript · PixiJS · Capacitor · Vercel Analytics
 
 Type is Bungee for signage and Space Grotesk for reading text, both self-hosted
 through `next/font` so there's no request to a font CDN at runtime.

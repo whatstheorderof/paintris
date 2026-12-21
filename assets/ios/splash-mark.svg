@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 170 764 700">
+  <!-- Launch-screen mark, cut from icon.svg. Full bleed and square on purpose: iOS applies
+       the rounded mask itself, and the store rejects transparency.
+       A T-piece of wet paint whose colours run into each other (red into
+       blue makes purple, as in the game), dripping into a pool below. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#211b31"/>
+      <stop offset="1" stop-color="#0b0a12"/>
+    </radialGradient>
+    <linearGradient id="row" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="874" y2="0">
+      <stop offset="0.12" stop-color="#ec3f55"/>
+      <stop offset="0.5" stop-color="#8f45d6"/>
+      <stop offset="0.88" stop-color="#3584ec"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="pool" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="0">
+      <stop offset="0" stop-color="#f7c948"/>
+      <stop offset="0.38" stop-color="#f28a3a"/>
+      <stop offset="0.62" stop-color="#8f45d6"/>
+      <stop offset="1" stop-color="#3584ec"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16"/>
+      <feOffset dy="12"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.5"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#soft)">
+    <!-- top row: three blocks sharing one gradient so the colour flows across -->
+    <rect x="150" y="196" width="232" height="232" rx="56" fill="url(#row)"/>
+    <rect x="396" y="196" width="232" height="232" rx="56" fill="url(#row)"/>
+    <rect x="642" y="196" width="232" height="232" rx="56" fill="url(#row)"/>
+    <!-- stem -->
+    <rect x="396" y="442" width="232" height="232" rx="56" fill="#8f45d6"/>
+    <!-- drips off the stem, one reaching the pool -->
+    <path d="M492 660 C492 720 504 740 504 790 C504 822 490 840 470 840 C450 840 436 822 436 790 C436 740 448 720 448 660 Z" fill="#8f45d6"/>
+    <path d="M582 660 C582 690 590 700 590 720 C590 737 581 746 570 746 C559 746 550 737 550 720 C550 700 558 690 558 660 Z" fill="#8f45d6"/>
+  </g>
+  <g fill="url(#shade)">
+    <rect x="150" y="196" width="232" height="232" rx="56"/>
+    <rect x="396" y="196" width="232" height="232" rx="56"/>
+    <rect x="642" y="196" width="232" height="232" rx="56"/>
+    <rect x="396" y="442" width="232" height="232" rx="56"/>
+  </g>
+  <!-- wet highlights -->
+  <g fill="#fff" opacity=".36">
+    <rect x="180" y="222" width="140" height="34" rx="17"/>
+    <rect x="426" y="222" width="140" height="34" rx="17"/>
+    <rect x="672" y="222" width="140" height="34" rx="17"/>
+    <rect x="426" y="468" width="140" height="34" rx="17"/>
+  </g>
+  <g fill="#fff" opacity=".55">
+    <circle cx="344" cy="239" r="11"/><circle cx="590" cy="239" r="11"/>
+    <circle cx="836" cy="239" r="11"/><circle cx="590" cy="485" r="11"/>
+    <ellipse cx="458" cy="796" rx="8" ry="13"/>
+  </g>
+</svg>

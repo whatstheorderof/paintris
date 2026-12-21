@@ -1,0 +1,75 @@
+/* Only for the iOS app build: <html class="native">. The website is
+   untouched. Kept apart from globals.css so app-only fixes stay in one place. */
+
+/* Keep the board and touch controls clear of the notch, Dynamic Island and
+   home indicator. Insets go through variables so a test can fake them. */
+html.native {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+html.native .wrap {
+  padding-top: max(10px, var(--sat));
+  padding-bottom: max(10px, var(--sab));
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  min-height: 100dvh;
+}
+
+/* The phone layout sizes the board as a share of the screen height. In the
+   app the notch and home indicator eat into that height, so take them off
+   first, or the controls get pushed into the home-indicator strip and the
+   page scrolls. */
+@media (max-width: 640px) {
+  html.native .wrap .board canvas {
+    height: min(calc(64dvh - max(0px, var(--sat) + var(--sab) - 50px)), 620px) !important;
+  }
+  html.native .wrap.menus .board canvas {
+    height: min(calc(100dvh - var(--sat) - var(--sab) - 40px), 880px) !important;
+  }
+}
+
+/* Short phones with a home button (iPhone SE): 64% of the height leaves the
+   end-session row just off screen, so give the board a little less. */
+@media (max-width: 640px) and (max-height: 700px) {
+  html.native .wrap:not(.menus) .board canvas {
+    height: min(58dvh, 620px) !important;
+  }
+}
+
+/* An app shouldn't behave like a web page: no rubber-band bounce, no
+   long-press text selection or callouts, no grey tap flash. */
+html.native,
+html.native body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background: #0b0a12;
+}
+
+/* Inputs (the initials entry) still need to take text. */
+html.native input,
+html.native textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Privacy and support pages (linked from the App Store listing). Shared by
+   web and app; they live here to keep globals.css about the game. */
+body:has(.info-page) { overflow: auto; background: #0b0a12; color: #f2eef8; }
+html.native body:has(.info-page) { -webkit-user-select: text; user-select: text; }
+.info-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) 22px max(40px, env(safe-area-inset-bottom));
+  line-height: 1.6;
+  font-size: 16px;
+}
+.info-page h1 { font-family: var(--display); font-weight: 400; font-size: 34px; margin: 18px 0 6px; }
+.info-page h2 { font-size: 19px; margin: 26px 0 6px; }
+.info-page h3 { font-size: 16px; margin: 18px 0 4px; }
+.info-page p { margin: 8px 0; opacity: 0.9; }
+.info-page a { color: #b48cf2; }
+.info-page .info-back { text-decoration: none; font-size: 14px; }
+.info-page .info-date { font-size: 13px; opacity: 0.6; }

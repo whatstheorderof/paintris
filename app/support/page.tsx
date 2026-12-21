@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import InfoPage from "@/components/InfoPage";
+
+export const metadata: Metadata = { title: "Support — Paintris" };
+
+export default function Support() {
+  return (
+    <InfoPage title="Support">
+      <p>
+        Found a bug, or have an idea? Get in touch through{" "}
+        <a href="https://zaney.dev">zaney.dev</a>. It helps to say which phone you play on and
+        which mode you were in.
+      </p>
+      <h2>Common questions</h2>
+      <h3>There&apos;s no sound</h3>
+      <p>
+        The iPhone app follows the silent switch, so check it isn&apos;t on. Paintris plays
+        alongside your own music, so turn that down if you can&apos;t hear the game over it. Sound
+        packs and background beds are under Settings in the game.
+      </p>
+      <h3>How do I play?</h3>
+      <p>
+        Move and rotate the falling paint with the buttons under the board. Build up big
+        connected patches of one colour and they pop. Colours mix where they touch: red and blue
+        make purple, blue and yellow make green, red and yellow make orange. Zen mode never ends,
+        so it&apos;s the place to learn.
+      </p>
+      <h3>Will I lose my progress?</h3>
+      <p>
+        Progress is saved on your device. Deleting the app deletes it, and it doesn&apos;t move
+        between devices.
+      </p>
+      <p>
+        <a href="/privacy">Privacy policy</a>
+      </p>
+    </InfoPage>
+  );
+}

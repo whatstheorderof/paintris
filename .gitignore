@@ -3,3 +3,5 @@ node_modules/
 *.tsbuildinfo
 .DS_Store
 .env*
+/out/
+/assets/ios/screenshots/

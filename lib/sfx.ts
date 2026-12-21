@@ -54,7 +54,8 @@ export class Sfx {
       this.master.connect(this.ctx.destination);
       this.master.connect(this.verb).connect(wet).connect(this.ctx.destination);
     }
-    if (this.ctx.state === "suspended") this.ctx.resume();
+    // iOS reports "interrupted" after a call or Siri, not "suspended".
+    if (this.ctx.state !== "running") this.ctx.resume();
   }
 
   /** Silence everything without tearing the graph down, for when the player
