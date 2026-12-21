@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { GAME_NAME } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { Sfx, PACKS, AMBIENCES, type PackId, type AmbienceId } from "@/lib/sfx";
@@ -606,11 +607,13 @@ export default function PaintrisGame() {
   // Hand-set wordmark: each letter a different paint, nudged off the
   // baseline, and a few of them slowly dripping.
   const titleWord = (
-    <h1 className="title" aria-label="Paintris">
-      {"Paintris".split("").map((ch, i) => (
-        <span key={i} className={`drip${[0, 3, 6].includes(i) ? " runs" : ""}`} aria-hidden
-          style={{ animationDelay: `${i * 0.9}s` }}>{ch}</span>
-      ))}
+    <h1 className="title" aria-label={GAME_NAME}>
+      {GAME_NAME.split("").map((ch, i) =>
+        ch === " " ? <span key={i} className="title-gap" aria-hidden /> : (
+          <span key={i} className={`drip${[0, 3, 6].includes(i) ? " runs" : ""}`} aria-hidden
+            style={{ animationDelay: `${i * 0.9}s` }}>{ch}</span>
+        )
+      )}
     </h1>
   );
 

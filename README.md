@@ -129,7 +129,7 @@ canvases, drops and settings.
 
 ## iPhone app
 
-The same game ships as an iPhone app through Capacitor. See
+The same game ships as an iPhone app, **Paint Pour**, through Capacitor. See
 [docs/ios.md](docs/ios.md) for building, running and releasing it.
 
 ## Stack

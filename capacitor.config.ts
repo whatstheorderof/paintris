@@ -4,8 +4,8 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // appId is the App Store bundle identifier. It is permanent once the app is
 // submitted, so confirm it before creating the app record in App Store Connect.
 const config: CapacitorConfig = {
-  appId: "dev.zaney.paintris",
-  appName: "Paintris",
+  appId: "dev.zaney.paintpour",
+  appName: "Paint Pour",
   webDir: "out",
   backgroundColor: "#17130f",
   ios: {

@@ -13,6 +13,11 @@ html.native body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* "Paint Pour" has two more letters than "Paintris", and a word gap. */
+.title-gap { display: inline-block; width: 0.28em; }
+.drip:nth-child(9) { color: #3ec96e; transform: translateY(-1px) rotate(-2deg); }
+.drip:nth-child(10) { color: #2f7fe8; transform: translateY(2px) rotate(3deg); }
+
 /* Inputs (the initials entry) still need to take text. */
 html.native input,
 html.native textarea {

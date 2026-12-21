@@ -4,7 +4,7 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Ambient: Paintris plays alongside the player's own music or podcast
+        // Ambient: Paint Pour plays alongside the player's own music or podcast
         // instead of stopping it, and goes quiet with the silent switch, which
         // is what Apple expects of a casual game. Use .playback instead if the
         // sounds should ignore the silent switch.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
 
-export const metadata: Metadata = { title: "Support — Paintris" };
+export const metadata: Metadata = { title: "Support — Paint Pour" };
 
 export default function Support() {
   return (
@@ -14,7 +14,7 @@ export default function Support() {
       <h2>Common questions</h2>
       <h3>There&apos;s no sound</h3>
       <p>
-        The iPhone app follows the silent switch, so check it isn&apos;t on. Paintris plays
+        The iPhone app follows the silent switch, so check it isn&apos;t on. Paint Pour plays
         alongside your own music, so turn that down if you can&apos;t hear the game over it. Sound
         packs and background beds are under Settings in the game.
       </p>

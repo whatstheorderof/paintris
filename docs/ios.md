@@ -1,4 +1,8 @@
-# iPhone app
+# iPhone app (Paint Pour)
+
+On the App Store the game is called **Paint Pour**, to steer clear of
+"-tris" names. The website still says Paintris. `lib/brand.ts` picks the
+name the player sees.
 
 The iPhone app is the same game, built as a static site and wrapped in a
 native shell with [Capacitor](https://capacitorjs.com) 9. The game files ship
@@ -33,7 +37,7 @@ The Vercel build doesn't set it, so the website is unchanged.
 | `app/layout.tsx` | adds `class="native"`, runs edge to edge under the notch, leaves out Vercel Analytics |
 | `app/native.css` | safe-area padding, board sized around the notch and home indicator, no page bounce or text selection |
 | `components/NativeShell.tsx` | ambient audio session, opens outside links in Safari |
-| `capacitor.config.ts` | bundle id `dev.zaney.paintris`, dark background |
+| `capacitor.config.ts` | bundle id `dev.zaney.paintpour`, app name Paint Pour, dark background |
 
 Native project settings, all in `ios/App/`:
 

@@ -5,8 +5,7 @@ import "./globals.css";
 import "./native.css";
 import NativeShell from "@/components/NativeShell";
 
-// True only in the static build bundled into the iOS app (see next.config.mjs).
-const native = process.env.NEXT_PUBLIC_PAINTRIS_NATIVE === "1";
+import { IS_NATIVE as native, GAME_NAME } from "@/lib/brand";
 
 // Fraunces is a soft, slightly wonky old-style serif: it reads like a label
 // on a tube of paint rather than a tech product. The SOFT axis rounds the
@@ -26,7 +25,7 @@ const ui = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Paintris — a game by zaney.dev",
+  title: `${GAME_NAME} — a game by zaney.dev`,
   description: "A physics-based colour puzzle where every block splashes into living paint.",
 };
 

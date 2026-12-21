@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
 
-export const metadata: Metadata = { title: "Privacy — Paintris" };
+export const metadata: Metadata = { title: "Privacy — Paint Pour" };
 
 export default function Privacy() {
   return (
     <InfoPage title="Privacy">
       <p className="info-date">Last updated 21 December 2026</p>
       <p>
-        Paintris doesn&apos;t ask who you are. There are no accounts, no sign-in, no ads and no
+        This covers Paint Pour, the iPhone app, and Paintris, the same game on the web. Neither
+        asks who you are. There are no accounts, no sign-in, no ads and no
         purchases, and the game never sends your scores or settings anywhere.
       </p>
       <h2>The iPhone app</h2>
