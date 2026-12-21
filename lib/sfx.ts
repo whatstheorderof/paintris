@@ -26,9 +26,16 @@ export const PACKS: { id: PackId; name: string; blurb: string }[] = [
 // together — which is what makes wind chimes pleasant at random.
 const PENTATONIC = [523.25, 587.33, 698.46, 783.99, 880.0, 1046.5, 1174.66, 1396.91];
 
+// How loud each background sits. They're matched by measurement to stay well
+// under the game: -40 to -47 dB on average, where a chime peaks near -14.
+const BED_LEVEL: Record<Exclude<AmbienceId, "off">, number> = {
+  night: 0.22, day: 0.13, waves: 0.09, rain: 0.045, forest: 0.17,
+};
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private beds: GainNode | null = null;
   private verb: ConvolverNode | null = null;
   private drone: { osc: OscillatorNode[]; gain: GainNode } | null = null;
   private amb: { gain: GainNode; stop: () => void } | null = null;
@@ -52,6 +59,11 @@ export class Sfx {
       const wet = this.ctx.createGain();
       wet.gain.value = 0.5;
       this.master.connect(this.ctx.destination);
+      // Background beds skip the reverb: a constant sound through a long tail
+      // just piles up into a drone.
+      this.beds = this.ctx.createGain();
+      this.beds.gain.value = 0.9;
+      this.beds.connect(this.ctx.destination);
       this.master.connect(this.verb).connect(wet).connect(this.ctx.destination);
     }
     // iOS reports "interrupted" after a call or Siri, not "suspended".
@@ -118,11 +130,11 @@ export class Sfx {
     for (let k = 0; k < 4; k++) {
       const t = t0 + k * 0.035;
       const o = ctx.createOscillator();
-      o.type = "square";
+      o.type = "sine";
       o.frequency.value = 3900 + Math.random() * 500;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.016, t + 0.004);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
       o.connect(g).connect(this.amb.gain);
       o.start(t);
@@ -149,11 +161,11 @@ export class Sfx {
     if (id === "off") return;
     this.ensure();
     const ctx = this.ctx;
-    if (!ctx || !this.master) return;
+    if (!ctx || !this.beds) return;
 
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.master);
+    gain.connect(this.beds);
     const started: { stop(): void }[] = [];
     const timers: number[] = [];
     const stop = () => {
@@ -277,8 +289,9 @@ export class Sfx {
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
       lp.frequency.value = 240;
+      // only a breath of air: the crickets are what should be heard
       const air = ctx.createGain();
-      air.gain.value = 0.5;
+      air.gain.value = 0.13;
       src.connect(lp).connect(air).connect(gain);
       src.start();
       started.push(src);
@@ -290,7 +303,7 @@ export class Sfx {
       );
     }
 
-    gain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 2.5);
+    gain.gain.linearRampToValueAtTime(BED_LEVEL[id], ctx.currentTime + 2.5);
   }
 
   private impulse(seconds: number): AudioBuffer {
@@ -397,6 +410,31 @@ export class Sfx {
     }
   }
 
+  /** The paint bomb: a deep push with a long soft roll, never a bang. */
+  blast() {
+    const ctx = this.ctx;
+    if (this.muted || !ctx || !this.master) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.7);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.42, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 1.35);
+    this.noise(0.9, 420, 0.3);
+    if (this.pack === "zen") {
+      this.chimeNote(PENTATONIC[0] / 2, 0.05, 0.2, 5.5);
+      [2, 4, 6].forEach((n, k) => this.chimeNote(this.note(n), 0.35 + k * 0.14, 0.09, 4));
+    } else if (this.pack === "drips") {
+      for (let k = 0; k < 7; k++) this.drip(180 + Math.random() * 320, 0.25 + k * 0.09, 0.12);
+    }
+  }
+
   /** Rising figure; longer and higher the bigger the chain. */
   clear(steps: number) {
     if (this.muted || !this.ctx) return;
@@ -435,27 +473,33 @@ export class Sfx {
     }
   }
 
-  /** Barely-there tonal bed, only for the zen pack. */
+  /** Barely-there tonal bed, only for the zen pack. Each note swells and
+   *  fades on its own slow clock: held steady, it sounded like feedback. */
   setAmbience(on: boolean) {
-    if (!this.ctx || !this.master) return;
+    if (!this.ctx || !this.beds) return;
     if (on && this.pack === "zen" && !this.drone) {
       const ctx = this.ctx;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      gain.gain.linearRampToValueAtTime(0.035, ctx.currentTime + 4);
-      gain.connect(this.master);
+      gain.gain.linearRampToValueAtTime(0.008, ctx.currentTime + 6);
+      gain.connect(this.beds);
       const osc: OscillatorNode[] = [];
-      for (const f of [130.81, 196.0, 261.63]) {
+      [130.81, 196.0, 261.63].forEach((f, k) => {
         const o = ctx.createOscillator();
         o.type = "sine";
         o.frequency.value = f;
-        o.detune.value = (Math.random() - 0.5) * 8;
         const g = ctx.createGain();
-        g.gain.value = 0.4;
+        g.gain.value = 0.3;
+        const swell = ctx.createOscillator();
+        swell.frequency.value = 0.031 + k * 0.012;
+        const amt = ctx.createGain();
+        amt.gain.value = 0.3;
+        swell.connect(amt).connect(g.gain);
         o.connect(g).connect(gain);
         o.start();
-        osc.push(o);
-      }
+        swell.start();
+        osc.push(o, swell);
+      });
       this.drone = { osc, gain };
     } else if ((!on || this.pack !== "zen") && this.drone) {
       const { osc, gain } = this.drone;

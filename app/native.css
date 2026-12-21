@@ -73,8 +73,7 @@ html.native {
 html.native button { appearance: none; -webkit-appearance: none; }
 html.native .icon { display: block; flex-shrink: 0; }
 
-html.native :is(.title, .play, .combo, .box-title, .rule-head, .rule-step b, .chains .storm,
-  .scoretable li:first-child:not(.blank)) { font-style: normal; }
+html.native :is(.title, .play, .box-title) { font-style: normal; }
 
 html.native .title.small { font-size: 28px; font-weight: 800; letter-spacing: 0; }
 html.native .tag { font-size: 16px; }
@@ -204,7 +203,6 @@ html.native :is(.level-stat, .pieces-stat, .target) label {
   opacity: 0.8;
 }
 html.native .target label::first-letter { text-transform: uppercase; }
-html.native .combo span { display: block; line-height: 1; }
 html.native .slot {
   font: inherit;
   color: inherit;
@@ -331,7 +329,7 @@ html.native .onboard .gestures li { font-size: 21px; }
 
 html.native .play { font-size: 20px; font-weight: 700; padding: 15px 40px; box-shadow: none; border-radius: 999px; }
 html.native .play.ghost { font-size: 17px; font-weight: 600; padding: 12px 28px; }
-html.native :is(.settings-list, .rules-sheet, .pause-panel, .swatches, .scoretable, .tabs) { max-width: 460px; }
+html.native :is(.settings-list, .rules-sheet, .pause-panel, .swatches) { max-width: 460px; }
 html.native :is(.setting-row, .setting-block, .rules-sheet, .swatch) { border-width: 0; border-radius: 20px; }
 html.native .swatch { border: 2px solid transparent; }
 html.native .swatch.selected { border-color: currentColor; }
@@ -344,11 +342,8 @@ html.native .pack-name { font-size: 16px; }
 html.native .swatch-name { font-size: 16px; }
 html.native .toggle { width: 51px; height: 31px; padding: 2px; }
 html.native .knob { width: 27px; height: 27px; }
-html.native .tabs { gap: 4px 18px; }
-html.native .tab { font-size: 16px; min-width: 44px; min-height: 44px; opacity: 0.8; }
-html.native .tab.on { opacity: 1; }
-/* The title, Resume and End session stay put; only the middle changes. It
-   fades out at the bottom, so cut-off text reads as "there's more". */
+/* The sub-pages scroll under a fixed title and fade out at the bottom, so
+   cut-off text reads as "there's more". */
 html.native .paused-overlay { justify-content: flex-start; overflow: hidden; }
 html.native .paused-overlay > :not(.pause-panel) { flex-shrink: 0; }
 html.native .pause-panel {
@@ -361,13 +356,20 @@ html.native .pause-panel {
   mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
   -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
 }
-html.native .pause-panel .setting-row { width: 100%; margin-top: 10px; }
-html.native .pause-panel .gestures { padding: 10px 6px 14px; }
-html.native .paused-overlay .play:not(.ghost) { width: 100%; max-width: 460px; }
-html.native :is(.rule-step, .rule-note, .rules-sheet .rule-step, .rules-sheet .rule-note, .recipes li) { font-size: 15px; }
-html.native :is(.rule-head, .chains li, .rules-sheet .chains li) { font-size: 16px; }
-html.native .chains .n { font-size: 13px; min-width: 28px; }
-html.native .rules-sheet { padding: 18px; }
+html.native .pause-panel .setting-row { width: 100%; }
+html.native .pause-panel .gestures { padding: 6px 6px 14px; gap: 9px; }
+html.native .paused-overlay:has(.pause-main) { justify-content: center; }
+html.native .pause-main { gap: 18px; }
+html.native .pause-tiles { gap: 14px; }
+html.native .pause-tiles button { min-height: 104px; border-radius: 24px; }
+html.native .pause-tiles b { font-size: 16px; }
+html.native .pause-tiles button:active, html.native .score-modes button:active { transform: scale(0.96); }
+html.native .pause-head p { font-size: 17px; }
+html.native .pause-head p b { font-size: 40px; }
+html.native .pause-panel .guide { padding-top: 4px; }
+html.native .guide section { border-radius: 20px; padding: 18px 14px 16px; }
+html.native .guide p { font-size: 15px; }
+html.native :is(.periods, .score-modes) button { min-height: 44px; }
 
 html.native .menu-modes { max-width: 460px; gap: 14px; }
 html.native .mode-btn { border: 0; border-radius: 20px; padding: 0 14px 14px; }
@@ -395,11 +397,7 @@ html.native .end-score span { font-size: 17px; opacity: 0.8; }
 html.native :is(.setting-text small, .pack small, .block-note, .rule-note, .swatch-status, .mode-btn small) { opacity: 0.8; }
 html.native .pack { opacity: 1; }
 html.native .setting-go { opacity: 0.8; }
-html.native .rule-step b { opacity: 1; }
-html.native .scoretable .rank { font-size: 14px; opacity: 0.8; }
-html.native .scoretable li.blank { opacity: 0.6; }
-html.native .scoretable li { font-size: 19px; padding: 13px 6px; }
-html.native .flooding { font-size: 14px; }
+html.native .flooding { font-size: 13px; }
 
 /* ---- the full game ---- */
 

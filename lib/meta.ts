@@ -2,6 +2,7 @@
 
 import { P } from "./engine";
 import type { PackId, AmbienceId } from "./sfx";
+import type { ScoreEntry } from "./scores";
 
 export interface Theme {
   id: string;
@@ -136,19 +137,14 @@ export const PUZZLES: PuzzleDef[] = [
   },
 ];
 
-export interface ScoreEntry {
-  name: string;
-  score: number;
-  at: number; // epoch ms
-}
-
 export interface SaveData {
   drops: number;
   unlocked: string[];
   theme: string;
   best: Record<string, number>;
-  /** Top scores per mode key, highest first. */
+  /** Runs worth keeping per mode key, highest first (see lib/scores.ts). */
   scores: Record<string, ScoreEntry[]>;
+  initials: string; // last ones entered, offered again next time
   puzzlesDone: number[];
   sound: boolean; // kept so older saves still round-trip
   soundPack: PackId;
@@ -159,25 +155,6 @@ export interface SaveData {
   touchButtons: boolean; // on-screen buttons as well as gestures
   haptics: boolean;
   onboarded: boolean; // has been through the first-launch screens
-}
-
-export const TABLE_SIZE = 5; // entries kept per mode
-
-/** Would this score earn a place on the board for that mode? */
-export function qualifies(save: SaveData, key: string, score: number): boolean {
-  if (score <= 0) return false;
-  const list = save.scores[key] ?? [];
-  return list.length < TABLE_SIZE || score > list[list.length - 1].score;
-}
-
-/** Returns a new table with the entry inserted, trimmed to TABLE_SIZE. */
-export function withScore(
-  list: ScoreEntry[] | undefined,
-  entry: ScoreEntry
-): ScoreEntry[] {
-  return [...(list ?? []), entry]
-    .sort((a, b) => b.score - a.score || a.at - b.at)
-    .slice(0, TABLE_SIZE);
 }
 
 /** Modes shown on the high score board, in order. */
@@ -198,6 +175,7 @@ export function defaultSave(): SaveData {
     theme: "midnight",
     best: {},
     scores: {},
+    initials: "AAA",
     puzzlesDone: [],
     sound: true,
     // Default to the calm pairing — that's the mood the game is going for.

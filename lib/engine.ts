@@ -33,6 +33,7 @@ export enum P {
   Frozen,
   Hot,
   Mirror,
+  Bomb, // the paint bomb: only ever a falling piece, never settled paint
 }
 
 // Per-colour paint behaviour.
@@ -84,6 +85,7 @@ export const RGB: Record<number, [number, number, number]> = {
   [P.Frozen]: [150, 214, 236],
   [P.Hot]: [236, 84, 26],
   [P.Mirror]: [186, 170, 222],
+  [P.Bomb]: [255, 176, 32],
 };
 
 export const COLOR_NAMES: Record<number, string> = {
@@ -174,13 +176,27 @@ export interface EngineOpts {
   stir?: boolean;
 }
 
-export type EngineEvent = "land" | "clear" | "boom" | "over" | "win" | "level";
+/** Something worth shouting about, for the big words over the board. */
+export interface Shout {
+  id: number; // goes up by one each time, so the same word can play twice
+  kind: "chain" | "blast";
+  chain: number;
+  color: number; // the paint that popped
+  points: number;
+  x: number; // where, as a share of the board
+  y: number;
+}
+
+export type EngineEvent = "land" | "clear" | "boom" | "blast" | "over" | "win" | "level";
 
 // With hold + landing preview, deliberate play makes zones easy to build —
 // a higher pop threshold keeps clears feeling earned.
 // Scale this with cells-per-block (B*B), not with total board area — it's
 // "how many blocks of one colour must connect", which is what a player feels.
-const CLEAR_SIZE = B * B * 8; // ~8 blocks of connected colour
+/** Cells in one block of paint; a point each. */
+export const BLOCK = B * B;
+export const POP_BLOCKS = 8;
+const CLEAR_SIZE = BLOCK * POP_BLOCKS; // ~8 blocks of connected colour
 // A crowded canvas fragments into a dozen colours, and the biggest zone
 // stalls just under the bar — nothing can ever pop and the board deadlocks.
 // So thick paint runs: the fuller it gets, the less it takes to make it go.
@@ -197,7 +213,21 @@ const CLEAR_ANIM = 32; // frames of glow before removal
 // land near each other in time". Holding soft drop used to keep a combo alive
 // forever simply by clearing often, which made PAINTSTORM meaningless.
 const COMBO_WINDOW = 120; // frames a cascade may pause before the chain ends
-const BOOM_RADIUS = Math.round(B * 2.43);
+const BOOM_RADIUS = Math.round(B * 3);
+// The paint bomb comes to the rescue when the stack gets too high. It opens a
+// shaft from where it lands down to the floor, wide enough to matter on a
+// ten-block board, and it has to be earned back before it comes again.
+export const BOMB_REACH = Math.round(B * 3.4); // half the width of the shaft
+const BOMB_LINE = 0.36; // paint above this share of the board counts as high
+const BOMB_COLS = 0.3; // ...once it covers this share of the columns
+// a narrow tower ends a game just as surely, so it counts too once it is near the top
+const BOMB_TOWER_LINE = 0.24;
+const BOMB_TOWER_COLS = 0.08;
+const BOMB_REST = 18; // pieces before another can arrive, in Zen
+// Everywhere else each one takes longer to earn than the last. With a fixed
+// rest, even a player dropping pieces at random could never lose.
+const BOMB_REST_FIRST = 45;
+const BOMB_REST_GROWS = 40;
 const PULSE_RADIUS = Math.round(B * 1.93); // white push / magnetic pull
 const MIN_PAINT_FOR_TARGETS = COLS * ROWS * 0.18; // goals need a real painting
 const SOFT_DROP = B * 0.79; // cells per frame while held
@@ -242,7 +272,8 @@ export class Engine {
   score = 0;
   combo = 0;
   comboTimer = 0;
-  comboFlash = 0; // frames left to show the combo banner
+  private shoutLeft = 0; // frames until the current shout is over
+  private shouts = 0; // so each one gets its own id
   lastClearSize = 0;
   gameOver = false;
   won = false;
@@ -258,6 +289,10 @@ export class Engine {
   level = 1;
   levelFrom = 0; // score at which this level started
   levelAt = LEVEL_STEP; // score that reaches the next level
+
+  shout: Shout | null = null;
+  private bombs = 0; // handed out so far
+  private bombFrom = 0; // piece count at which another may arrive
 
   progress: { color: number; pct: number; target: number }[] = [];
   onEvent: (e: EngineEvent, n?: number) => void = () => {};
@@ -339,12 +374,48 @@ export class Engine {
     }
     this.piecesUsed++;
     this.holdUsed = false;
+    this.offerBomb(true); // quick droppers can top out between the regular checks
     this.piece = this.next;
     this.next = this.makePiece();
     this.placeAtSpawn(this.piece);
     // Pieces now spawn on the canvas, so this test is meaningful: no room to
     // put the next piece is what "you hit the top" means.
-    if (!this.opts.zen && this.collides(this.piece, 0, 0)) this.endGame();
+    // A bomb is the exception: with no room left it goes off where it is.
+    if (this.collides(this.piece, 0, 0)) {
+      if (this.piece.color === P.Bomb) this.land();
+      else if (!this.opts.zen) this.endGame();
+    }
+  }
+
+  get bombNext(): boolean {
+    return this.next.color === P.Bomb;
+  }
+
+  /** Swap the next piece for a bomb if the stack is dangerously high. */
+  private offerBomb(onlyTowers = false) {
+    if (this.opts.noClears || this.piecesUsed < this.bombFrom) return;
+    if (this.next.color === P.Bomb || this.held?.color === P.Bomb || this.piece?.color === P.Bomb) return;
+    const wide = (line: number) => {
+      const row = Math.round(ROWS * line) * COLS;
+      let n = 0;
+      for (let x = 0; x < COLS; x++) if (this.grid[row + x] !== P.Empty) n++;
+      return n / COLS;
+    };
+    const tower = wide(BOMB_TOWER_LINE) >= BOMB_TOWER_COLS;
+    if (!tower && (onlyTowers || wide(BOMB_LINE) < BOMB_COLS)) return;
+    this.bombFrom = this.piecesUsed + (this.opts.zen ? BOMB_REST : BOMB_REST_FIRST + BOMB_REST_GROWS * this.bombs);
+    this.bombs++;
+    this.next = { blocks: [[0, 0], [1, 0], [0, 1], [1, 1]], color: P.Bomb, x: 0, y: 0 };
+  }
+
+  private say(kind: Shout["kind"], color: number, points: number, x: number, y: number) {
+    // paint shaken loose by a bomb often pops at once: let the bomb have its moment
+    if (kind === "chain" && this.shout?.kind === "blast" && this.shoutLeft > 40) return;
+    this.shoutLeft = 110;
+    this.shout = {
+      id: ++this.shouts, kind, chain: this.combo, color, points,
+      x: Math.max(0, Math.min(1, x / COLS)), y: Math.max(0, Math.min(1, y / ROWS)),
+    };
   }
 
   // stash the current piece; bring out the held one (or the next)
@@ -513,6 +584,10 @@ export class Engine {
       this.explode(p);
       return;
     }
+    if (p.color === P.Bomb) {
+      this.blast(p);
+      return;
+    }
     const [cx, cy] = this.pieceCenter(p);
     if (p.color === P.White) this.pulse(cx, cy, 1); // shove paint outward
     if (p.color === P.Magnetic) this.pulse(cx, cy, -1); // suck paint inward
@@ -602,6 +677,45 @@ export class Engine {
     this.spawn();
   }
 
+  /** The paint bomb: a round blast where it lands and a shaft down to the
+   *  floor beneath it. What it removes flies out as sparks of its own colour. */
+  private blast(p: Piece) {
+    const [cx, cy] = this.pieceCenter(p);
+    const r2 = BOMB_REACH * BOMB_REACH;
+    let gone = 0;
+    for (let y = Math.max(0, Math.floor(cy - BOMB_REACH)); y < ROWS; y++) {
+      // the shaft's sides are a little ragged, so it reads as torn paint
+      const reach = BOMB_REACH - 2 + ((this.rnd() * 5) | 0);
+      for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(COLS, cx + reach); x++) {
+        const dy = y - cy;
+        if (dy < 0 && (x - cx) * (x - cx) + dy * dy > r2) continue;
+        const i = y * COLS + x;
+        const c = this.grid[i];
+        if (c === P.Empty) continue;
+        this.grid[i] = P.Empty;
+        this.clearing[i] = 0;
+        if (++gone % 24 === 0) this.fling(x, y, x - cx, c);
+      }
+    }
+    this.burstSparks(cx, cy, P.Bomb, 160);
+    this.score += 500 + gone;
+    this.say("blast", P.Bomb, 500 + gone, cx, cy);
+    this.onEvent("blast", gone);
+    this.spawn();
+  }
+
+  /** One drop thrown up and outward. */
+  private fling(x: number, y: number, side: number, color: number) {
+    if (this.sparks.length > 2200) return;
+    const k = this.opts.calm ? 0.4 : 1;
+    this.sparks.push({
+      x, y, color,
+      vx: (Math.sign(side) * (0.6 + this.rnd() * 1.8) + (this.rnd() - 0.5)) * k,
+      vy: -(1.4 + this.rnd() * 2.6) * k,
+      life: 34 + this.rnd() * 34,
+    });
+  }
+
   private burstSparks(cx: number, cy: number, color: number, n: number) {
     if (this.sparks.length > 2200) return; // GPU draws them, CPU still moves them
     const calm = this.opts.calm;
@@ -667,7 +781,10 @@ export class Engine {
     this.stepPaint();
     this.stepClearing();
     if (!this.ended && this.frame % 30 === 0) {
-      if (!this.opts.noClears) this.findZones();
+      if (!this.opts.noClears) {
+        this.findZones();
+        this.offerBomb();
+      }
       this.checkTargets();
     }
 
@@ -691,7 +808,7 @@ export class Engine {
 
     if (this.comboTimer > 0) this.comboTimer--;
     else this.combo = 0;
-    if (this.comboFlash > 0) this.comboFlash--;
+    if (this.shoutLeft > 0 && --this.shoutLeft === 0) this.shout = null;
 
     // levels: each target reached raises the level and the pour speed
     if (this.opts.levels && !this.ended && this.score >= this.levelAt) {
@@ -951,10 +1068,12 @@ export class Engine {
     for (const i of zone) this.clearing[i] = CLEAR_ANIM;
     this.combo = this.comboTimer > 0 ? this.combo + 1 : 1;
     this.comboTimer = COMBO_WINDOW;
-    this.comboFlash = 120;
     this.lastClearSize = zone.length;
 
     this.score += zone.length * this.combo;
+    let sx = 0, sy = 0;
+    for (const i of zone) { sx += i % COLS; sy += (i / COLS) | 0; }
+    this.say("chain", color, zone.length * this.combo, sx / zone.length, sy / zone.length);
     this.burstSparks(zone[0] % COLS, (zone[0] / COLS) | 0, color, 140);
   }
 

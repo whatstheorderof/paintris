@@ -2,17 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GAME_NAME, IS_NATIVE } from "@/lib/brand";
-import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece } from "@/lib/engine";
+import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
 import Paywall from "@/components/Paywall";
 import { FREE, useStore } from "@/lib/store";
 import Onboarding from "@/components/Onboarding";
 import { useBoardGestures } from "@/components/useBoardGestures";
+import { board, qualifies, withScore, PERIODS, type Period } from "@/lib/scores";
+import Shout from "@/components/Shout";
+import ScoringGuide from "@/components/ScoringGuide";
 import { Sfx, PACKS, AMBIENCES, type PackId, type AmbienceId } from "@/lib/sfx";
 import {
-  THEMES, PUZZLES, SCORE_TABS, TABLE_SIZE, defaultSave, loadSave, persistSave,
-  dailySeed, dailyKey, qualifies, withScore,
+  THEMES, PUZZLES, SCORE_TABS, defaultSave, loadSave, persistSave,
+  dailySeed, dailyKey,
   type SaveData, type Theme, type PuzzleDef,
 } from "@/lib/meta";
 
@@ -22,8 +25,6 @@ type Screen = "menu" | "themes" | "puzzles" | "settings" | "scores" | "rules" | 
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -!";
 
-// One landing, one chain. Each further pop in the same cascade steps up.
-const COMBO_NAME = ["Splash", "Double splash", "Triple splash", "Paintstorm", "Paintstorm"];
 type Mode = "classic" | "levels" | "zen" | "rush" | "daily" | "puzzle";
 type EndKind = "win" | "lose" | "full" | "end";
 
@@ -89,6 +90,10 @@ const ICONS = {
   tap: "M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4",
   down: "M12 4v12M7 11.500l5 5 5-5M6 20h12",
   up: "M12 20V6M7 10.500l5-5 5 5",
+  play: "M8 5.500v13l10.500-6.500z",
+  sound: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11",
+  mute: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5",
+  again: "M5 12a7 7 0 1 0 2.500-5.400M7 3v4h4",
 } as const;
 
 function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -121,7 +126,9 @@ export default function PaintrisGame() {
   // first-launch screens never pop in late
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    setSave(loadSave());
+    const saved = loadSave();
+    setSave(saved);
+    setInitials(saved.initials.padEnd(3).slice(0, 3).split(""));
     setLoaded(true);
   }, []);
   // Persist on change, skipping the pre-hydration render so the defaults
@@ -135,7 +142,7 @@ export default function PaintrisGame() {
     persistSave(save);
   }, [save]);
   const emptyHud = {
-    score: 0, combo: 0, flash: 0,
+    score: 0, shout: null as Said | null, bomb: false,
     piecesLeft: null as number | null,
     flooding: false,
     level: 0, levelPct: 0,
@@ -149,7 +156,10 @@ export default function PaintrisGame() {
   const [initials, setInitials] = useState(["A", "A", "A"]);
   const [slot, setSlot] = useState(0);
   const [scoreTab, setScoreTab] = useState("classic");
-  const [pauseTab, setPauseTab] = useState<"controls" | "scoring" | "sound">("controls");
+  const [period, setPeriod] = useState<Period>("all");
+  const [pauseView, setPauseView] = useState<"main" | "help" | "options">("main");
+  const [sureAgain, setSureAgain] = useState(false); // Start over asks twice
+  const boardRef = useRef<HTMLDivElement>(null);
   const pendingKey = useRef<string | null>(null);
   // Paused when the player leaves the tab — a phone call shouldn't cost a run.
   const [paused, setPaused] = useState(false);
@@ -258,6 +268,20 @@ export default function PaintrisGame() {
         ? `puzzle-${setup.puzzle.id}`
         : setup.mode;
 
+  const scoreboard = (setup: Setup) =>
+    setup.mode === "puzzle" && setup.puzzle ? `puzzle-${setup.puzzle.id}` : setup.mode;
+
+  /** Put a run in the score tables. The one place a score is saved, so an
+   *  online leaderboard can hook in here. */
+  const saveRun = (key: string, score: number, name: string) => {
+    if (score <= 0) return;
+    updateSave((prev) => ({
+      ...prev,
+      best: { ...prev.best, [key]: Math.max(prev.best[key] ?? 0, score) },
+      scores: { ...prev.scores, [key]: withScore(prev.scores[key], { name, score, at: Date.now() }) },
+    }));
+  };
+
   const endGame = (kind: EndKind) => {
     if (screenRef.current !== "play") return;
     const e = engineRef.current;
@@ -287,18 +311,28 @@ export default function PaintrisGame() {
     }));
     setResult({ kind, score: e.score, earned, best });
     // earned a place on the board? take their initials first, arcade style
-    if (qualifies(save, key, e.score)) {
+    if (qualifies(save.scores, key, e.score)) {
       pendingKey.current = key;
       slotRef.current = 0;
       setSlot(0);
       setScreen("name");
     } else {
       pendingKey.current = null;
+      // not an all-time best, but it can still count for today or this week
+      saveRun(key, e.score, save.initials);
       setScreen("over");
     }
   };
   const endGameRef = useRef(endGame);
   endGameRef.current = endGame;
+
+  // The bomb gives the board a short, soft shove. Not in calm motion.
+  const shake = () => {
+    if (save.reducedMotion || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    boardRef.current?.animate(
+      [0, 7, -6, 4, -3, 0].map((y, i) => ({ transform: `translate(${[0, -3, 4, -2, 1, 0][i]}px, ${y}px)` })),
+      { duration: 420, easing: "ease-out" });
+  };
 
   const startGame = (setup: Setup) => {
     if (locked("modes", setup.mode)) return setPaywall(true);
@@ -308,6 +342,7 @@ export default function PaintrisGame() {
     e.onEvent = (ev) => {
       if (ev === "land") sfxRef.current.land();
       if (ev === "boom") sfxRef.current.boom();
+      if (ev === "blast") { sfxRef.current.blast(); haptic("success"); shake(); }
       if (ev === "clear") { sfxRef.current.clear(3 + e.combo); haptic("success"); }
       if (ev === "level") sfxRef.current.level();
       if (ev === "win") { sfxRef.current.clear(8); endGameRef.current("win"); }
@@ -320,6 +355,23 @@ export default function PaintrisGame() {
     if (typeof window !== "undefined") (window as unknown as { __paintris: Engine }).__paintris = e;
     sfxRef.current.setAmbience(save.soundPack === "zen");
     setScreen("play");
+  };
+
+  // Every pause opens on the same simple menu.
+  useEffect(() => {
+    if (!paused) return;
+    setPauseView("main");
+    setSureAgain(false);
+    // or a word cut short by the pause would play again on resume
+    if (engineRef.current) engineRef.current.shout = null;
+    setHud((h) => ({ ...h, shout: null }));
+  }, [paused]);
+
+  const startOver = () => {
+    if (!sureAgain) return setSureAgain(true);
+    const e = engineRef.current;
+    if (e) { e.finish(); saveRun(bestKey(setupRef.current), e.score, save.initials); }
+    startGame(setupRef.current);
   };
 
   const pause = () => {
@@ -373,12 +425,8 @@ export default function PaintrisGame() {
     pendingKey.current = null;
     if (key) {
       const name = initials.join("").trim() || "AAA";
-      const entry = { name, score: result.score, at: Date.now() };
-      updateSave((prev) => ({
-        ...prev,
-        scores: { ...prev.scores, [key]: withScore(prev.scores[key], entry) },
-      }));
-      setScoreTab(key);
+      updateSave((prev) => ({ ...prev, initials: name }));
+      saveRun(key, result.score, name);
     }
     setScreen("over");
   };
@@ -440,7 +488,7 @@ export default function PaintrisGame() {
       e.step();
       if (e.frame % 10 === 0) {
         setHud({
-          score: e.score, combo: e.combo, flash: e.comboFlash,
+          score: e.score, shout: e.shout, bomb: e.bombNext || e.piece?.color === P.Bomb,
           piecesLeft: e.piecesLeft, flooding: e.flooding, progress: e.progress,
           level: e.opts.levels ? e.level : 0,
           levelPct: e.opts.levels
@@ -585,6 +633,16 @@ export default function PaintrisGame() {
           const fit = Math.min(1, 36 / (ph * 14));
           if (IS_NATIVE) pctx.translate((64 - pw * 14 * fit) / 2 - 4 * fit, (40 - ph * 14 * fit) / 2 - 4 * fit);
           pctx.scale(fit, fit);
+          if (piece.color === P.Bomb) {
+            pctx.fillStyle = "#ff5a36";
+            pctx.beginPath(); pctx.arc(18, 19, 13, 0, 7); pctx.fill();
+            pctx.fillStyle = "#ffc84a";
+            pctx.beginPath(); pctx.arc(18, 19, 7, 0, 7); pctx.arc(31, 6, 3, 0, 7); pctx.fill();
+            pctx.strokeStyle = th.light ? "#4a3a2a" : "#e8d8bc";
+            pctx.lineWidth = 2;
+            pctx.beginPath(); pctx.moveTo(25, 9); pctx.quadraticCurveTo(27, 4, 30, 6); pctx.stroke();
+            return;
+          }
           for (const [bx, by] of piece.blocks) {
             // rainbow reads as a spectrum across the blocks, not one flat hue
             const [r, g, b] = piece.color === P.Rainbow
@@ -845,39 +903,6 @@ export default function PaintrisGame() {
     </>
   );
 
-  // Shared so the rules read identically in the side panel and on the menu —
-  // the panel is hidden on phones, where they're needed most.
-  const scoringRules = (
-    <>
-      <p className="rule-step"><b>1.</b> Pool one colour until a connected
-        patch is about 8 blocks — it glows, then pops.</p>
-      <p className="rule-step"><b>2.</b> Points = patch size × chain number.</p>
-
-      <h4 className="rule-head">Chains, one landing at a time</h4>
-      <ul className="chains">
-        <li><span className="n">1</span> Splash</li>
-        <li><span className="n">2</span> Double splash</li>
-        <li><span className="n">3</span> Triple splash</li>
-        <li className="storm"><span className="n">4+</span> Paintstorm</li>
-      </ul>
-      <p className="rule-note">
-        A chain only grows when one pop causes the next, so spamming drop
-        won&apos;t build one.
-      </p>
-
-      <h4 className="rule-head">Mixing, and blends pop too</h4>
-      <ul className="recipes">
-        <li><i style={{ background: "#e5344a" }} />+<i style={{ background: "#2f7fe8" }} />=<i style={{ background: "#9b4fd6" }} /> purple</li>
-        <li><i style={{ background: "#2f7fe8" }} />+<i style={{ background: "#f7c948" }} />=<i style={{ background: "#3ec96e" }} /> green</li>
-        <li><i style={{ background: "#e5344a" }} />+<i style={{ background: "#f7c948" }} />=<i style={{ background: "#f77f3a" }} /> orange</li>
-      </ul>
-      <p className="rule-note">
-        Colours blend where they touch and the blend spreads, so a mixed
-        patch can grow big enough to pop on its own.
-      </p>
-    </>
-  );
-
   return (
     <div
       className={`wrap${theme.light ? " light" : ""}${playing ? "" : " menus"}${
@@ -891,60 +916,64 @@ export default function PaintrisGame() {
     >
       {/* the board sits on the page like a stretched canvas: a grounded
           shadow below it rather than a coloured glow around it */}
-      <div className="board" style={{ borderColor: theme.border, boxShadow: `0 22px 44px -18px ${theme.glow}, 0 2px 0 ${theme.border}` }}>
+      <div className="board" ref={boardRef} style={{ borderColor: theme.border, boxShadow: `0 22px 44px -18px ${theme.glow}, 0 2px 0 ${theme.border}` }}>
         {/* CSS drives the display size; the canvas backing store is far
             larger so the board stays sharp as it scales up */}
         <canvas ref={canvasRef} style={{ aspectRatio: `${COLS} / ${ROWS}` }} />
 
         {playing && paused && (
           <div className="overlay paused-overlay" style={{ background: theme.overlay }}>
-            <h1 className="title small">Paused</h1>
-            <button className="play" onClick={resume}>Resume</button>
-
-            {/* Tabbed, because the side panel that normally carries this is
-                hidden on phones and stacking it all made a long scroll. */}
-            <div className="tabs">
-              {([["controls", "Controls"], ["scoring", "Scoring"], ["sound", "Sound"]] as const).map(
-                ([id, label]) => (
-                  <button
-                    key={id}
-                    className={`tab${pauseTab === id ? " on" : ""}`}
-                    onClick={() => setPauseTab(id)}
-                  >
-                    {label}
+            {pauseView === "main" ? (
+              <div className="pause-main">
+                <div className="pause-head">
+                  <h1 className="title small">Paused</h1>
+                  <p><span>{setup.mode === "puzzle" && setup.puzzle ? setup.puzzle.name : MODE_LABEL[setup.mode]}</span>
+                    <b>{hud.score.toLocaleString()}</b></p>
+                </div>
+                <button className="play pause-resume" onClick={resume}><Icon name="play" />Resume</button>
+                <div className="pause-tiles">
+                  <button role="switch" aria-checked={audioOn} aria-label="Audio" className={audioOn ? "on" : ""} onClick={toggleAudio}>
+                    <Icon name={audioOn ? "sound" : "mute"} /><b>{audioOn ? "Sound on" : "Sound off"}</b>
                   </button>
-                )
-              )}
-            </div>
-
-            <div className="pause-panel">
-              {pauseTab === "controls" && (
-                <>
-                  {!IS_NATIVE && <p className="rule-note">On a phone, use the buttons below the board.</p>}
-                  {controlsList}
-                  {IS_NATIVE && touchSettings}
-                </>
-              )}
-              {pauseTab === "scoring" && scoringRules}
-              {pauseTab === "sound" && <div className="settings-list">{audioSwitch}{soundPacks}</div>}
-            </div>
-
-            <button className="play ghost" onClick={() => { resume(); endGameRef.current("end"); }}>
-              End session
-            </button>
+                  <button onClick={() => setPauseView("options")}><Icon name="sliders" /><b>Options</b></button>
+                  <button onClick={() => setPauseView("help")}><Icon name="help" /><b>How to play</b></button>
+                  <button className={sureAgain ? "sure" : ""} onClick={startOver}>
+                    <Icon name="again" /><b>{sureAgain ? "Tap again to restart" : "Start over"}</b>
+                  </button>
+                </div>
+                <button className="play ghost" onClick={() => { resume(); endGameRef.current("end"); }}>
+                  End game and save score
+                </button>
+              </div>
+            ) : (
+              <>
+                <header className="pause-bar">
+                  <button className="round-btn" onClick={() => setPauseView("main")} aria-label="Back to pause menu"><Icon name="back" /></button>
+                  <h1 className="title small">{pauseView === "help" ? "How to play" : "Options"}</h1>
+                </header>
+                <div className="pause-panel">
+                  {pauseView === "help" ? (
+                    <>
+                      {!IS_NATIVE && <p className="rule-note">On a phone, use the buttons below the board.</p>}
+                      {controlsList}
+                      <ScoringGuide />
+                    </>
+                  ) : (
+                    <div className="settings-list">{audioSwitch}{IS_NATIVE && touchSettings}{soundPacks}</div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         )}
 
-        {playing && !paused && hud.flooding && (
+        {playing && !paused && hud.bomb && <div className="flooding bomb-note">Paint bomb! Aim for the tallest stack</div>}
+
+        {playing && !paused && !hud.bomb && hud.flooding && (
           <div className="flooding">The paint is running, so patches pop sooner</div>
         )}
 
-        {playing && hud.flash > 0 && hud.combo > 0 && (
-          <div className="combo" key={hud.combo}>
-            {COMBO_NAME[Math.min(hud.combo, COMBO_NAME.length) - 1]}
-            {hud.combo > 1 && <span> x{hud.combo}</span>}
-          </div>
-        )}
+        {playing && !paused && hud.shout && <Shout key={hud.shout.id} said={hud.shout} calm={save.reducedMotion} />}
 
         {paywall && <Paywall store={store} background={theme.page} onClose={() => setPaywall(false)} />}
 
@@ -1149,43 +1178,52 @@ export default function PaintrisGame() {
           <div className="overlay" style={{ background: screenBg }}>
             {heading("How to play")}
             {IS_NATIVE && <div className="rules-sheet">{controlsList}</div>}
-            <div className="rules-sheet">{scoringRules}</div>
+            <ScoringGuide />
             {backButton}
           </div>
         )}
 
         {screen === "scores" && (() => {
-          const puzzleTabs = PUZZLES.map((p) => ({ key: `puzzle-${p.id}`, label: p.name }));
-          const tabs = [...SCORE_TABS, ...puzzleTabs];
-          const activeKey = scoreTab === "daily" ? dailyKey() : scoreTab;
-          const rows = save.scores[activeKey] ?? [];
+          const tabs = [
+            ...SCORE_TABS.map((t) => ({ ...t, color: MODE_CHIPS.find(([m]) => m === t.key)?.[2] ?? "#888" })),
+            ...PUZZLES.map((p) => ({ key: `puzzle-${p.id}`, label: p.name, color: `rgb(${RGB[p.targets[0].color].join(",")})` })),
+          ];
+          const rows = board(save.scores, scoreTab, period);
+          const most = rows[0]?.score ?? 1;
+          const color = tabs.find((t) => t.key === scoreTab)?.color ?? "#888";
           return (
             <div className="overlay" style={{ background: screenBg }}>
               {heading("High scores")}
-              <div className="tabs">
+              <div className="periods" role="tablist" aria-label="Period">
+                {PERIODS.map((p) => (
+                  <button key={p.id} role="tab" aria-selected={period === p.id} className={period === p.id ? "on" : ""}
+                    onClick={() => setPeriod(p.id)}>{p.label}</button>
+                ))}
+              </div>
+              <div className="score-modes">
                 {tabs.map((t) => (
-                  <button
-                    key={t.key}
-                    className={`tab${scoreTab === t.key ? " on" : ""}`}
-                    onClick={() => setScoreTab(t.key)}
-                  >
+                  <button key={t.key} aria-pressed={scoreTab === t.key} className={scoreTab === t.key ? "on" : ""}
+                    style={{ ["--dot" as string]: t.color }} onClick={() => setScoreTab(t.key)}>
                     {t.label}
                   </button>
                 ))}
               </div>
-              <ol className="scoretable">
-                {Array.from({ length: TABLE_SIZE }).map((_, i) => {
-                  const row = rows[i];
-                  return (
-                    <li key={i} className={row ? "" : "blank"}>
+              {rows.length ? (
+                <ol className="ranks" key={`${scoreTab}-${period}`}>
+                  {rows.map((row, i) => (
+                    <li key={i} style={{ ["--dot" as string]: color, ["--w" as string]: `${Math.max(12, (row.score / most) * 100)}%`, animationDelay: `${i * 0.05}s` }}>
                       <span className="rank">{i + 1}</span>
-                      <span className="who">{row ? row.name : "---"}</span>
-                      <span className="pts">{row ? row.score.toLocaleString() : "—"}</span>
+                      <span className="who">{row.name}</span>
+                      <span className="pts">{row.score.toLocaleString()}</span>
                     </li>
-                  );
-                })}
-              </ol>
-              {scoreTab === "daily" && <p className="tag small-tag">today&apos;s board · resets daily</p>}
+                  ))}
+                </ol>
+              ) : (
+                <div className="no-ranks" style={{ ["--dot" as string]: color }}>
+                  <i aria-hidden />
+                  <p>No scores {period === "day" ? "today" : period === "all" ? "yet" : `this ${period}`}</p>
+                </div>
+              )}
               {backButton}
             </div>
           );
@@ -1227,7 +1265,8 @@ export default function PaintrisGame() {
             </button>
             <div className="over-links">
               <button className="play ghost" onClick={() => {
-                setScoreTab(setup.mode === "puzzle" && setup.puzzle ? `puzzle-${setup.puzzle.id}` : setup.mode);
+                setScoreTab(scoreboard(setup));
+                setPeriod("day");
                 backTo.current = "over";
                 setScreen("scores");
               }}>
@@ -1331,7 +1370,7 @@ export default function PaintrisGame() {
         <div className="box">
           <h3 className="box-title">How to score</h3>
 
-          {scoringRules}
+          <ScoringGuide />
         </div>
         {/* movement on its own row, drop and hold below — easier to thumb */}
         {(!IS_NATIVE || save.touchButtons) && <div className="touch">

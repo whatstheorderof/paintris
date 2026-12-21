@@ -5,7 +5,7 @@
 // far more particles than canvas compositing could afford.
 // Returns null when WebGL is unavailable; the caller falls back to 2D.
 
-import { RGB, P, type Spark } from "./engine";
+import { BOMB_REACH, COLS, ROWS, RGB, P, type Spark } from "./engine";
 
 const VERT = `
 attribute vec2 aVertexPosition;
@@ -127,6 +127,28 @@ export async function createPixiRenderer(
       pieceGfx.clear();
       if (!p) return;
       const px = p.cell * scale; // block edge in logical pixels
+
+      // The bomb is a ball with a lit fuse, and the shaft it will open shows
+      // on the board so you can aim it.
+      if (p.color === P.Bomb) {
+        const cx = (p.x + p.cell) * scale, cy = (p.y + p.cell) * scale;
+        const land = cy + p.ghostDy * scale;
+        const beat = 0.5 + 0.5 * Math.sin(t * 0.9);
+        const left = Math.max(0, cx - BOMB_REACH * scale), right = Math.min(COLS * scale, cx + BOMB_REACH * scale);
+        pieceGfx.beginFill(0xff7a2b, 0.12 + 0.08 * beat)
+          .drawRect(left, land, right - left, ROWS * scale - land).endFill();
+        pieceGfx.beginFill(0xff7a2b, 0.12 + 0.08 * beat)
+          .arc(cx, land, BOMB_REACH * scale, Math.PI, 0).endFill();
+        pieceGfx.beginFill(0xffb020, 0.25 + 0.2 * beat).drawCircle(cx, cy, px * (1.08 + 0.12 * beat)).endFill();
+        pieceGfx.beginFill(0xff5a36).drawCircle(cx, cy, px * 0.95).endFill();
+        pieceGfx.beginFill(0xffb020, 0.35 + 0.5 * beat).drawCircle(cx, cy, px * 0.6).endFill();
+        pieceGfx.beginFill(0xffffff, 0.5).drawEllipse(cx - px * 0.36, cy - px * 0.42, px * 0.22, px * 0.13).endFill();
+        pieceGfx.lineStyle(px * 0.13, light ? 0x4a3a2a : 0xe8d8bc)
+          .moveTo(cx + px * 0.45, cy - px * 0.82).quadraticCurveTo(cx + px * 0.7, cy - px * 1.25, cx + px * 1, cy - px * 1.1)
+          .lineStyle(0);
+        pieceGfx.beginFill(0xffe27a).drawCircle(cx + px, cy - px * 1.1, px * (0.14 + 0.12 * beat)).endFill();
+        return;
+      }
       // Rainbow paint has to look like rainbow while it falls, not a single
       // cycling hue that only becomes a spectrum once it lands.
       const rainbowPiece = p.color === P.Rainbow;

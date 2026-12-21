@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bagel_Fat_One, Fraunces, Instrument_Sans } from "next/font/google";
+import { Archivo, Bagel_Fat_One, Fraunces, Instrument_Sans } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "./native.css";
@@ -35,6 +35,16 @@ const wordmark = Bagel_Fat_One({
   preload: false,
 });
 
+// The words that shout over the board: wide, heavy and leaning forward.
+const shout = Archivo({
+  subsets: ["latin"],
+  variable: "--font-shout",
+  display: "swap",
+  axes: ["wdth"],
+  style: ["italic"],
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: `${GAME_NAME} — a game by zaney.dev`,
   description: "A physics-based colour puzzle where every block splashes into living paint.",
@@ -54,7 +64,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${ui.variable}${native ? ` ${wordmark.variable} native` : ""}`}>
+    <html lang="en" className={`${display.variable} ${ui.variable} ${shout.variable}${native ? ` ${wordmark.variable} native` : ""}`}>
       <body>
         {children}
         {/* The app collects nothing, so it ships without web analytics. */}
