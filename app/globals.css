@@ -250,6 +250,9 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   cursor: pointer;
   display: flex;
   flex-direction: column;
+  /* WebKit starts a button's contents at the left, which left the colour
+     strip below 0px wide on iPhones */
+  align-items: stretch;
   gap: 1px;
   overflow: hidden;
   transition: transform 0.15s ease, background 0.15s ease;

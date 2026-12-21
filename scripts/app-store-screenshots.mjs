@@ -57,7 +57,7 @@ async function dropPieces(page, n) {
 async function shoot(baseUrl, size) {
   const dir = join(outRoot, size.name);
   await mkdir(dir, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CH ? { executablePath: process.env.CH } : {});
   const page = await browser.newPage({
     viewport: { width: size.width, height: size.height },
     deviceScaleFactor: 3,
@@ -76,11 +76,12 @@ async function shoot(baseUrl, size) {
 
   await button("ZEN").click();
   await sleep(800);
+  await button("Start painting").click(); // the first-run gesture guide
   await dropPieces(page, 28);
   await sleep(400);
   await snap("02-zen-play.png");
 
-  await button("pause").click().catch(() => page.keyboard.press("p"));
+  await page.getByLabel("Pause").click();
   await sleep(400);
   await button("SOUND").click();
   await sleep(300);

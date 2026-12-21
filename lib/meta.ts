@@ -154,6 +154,10 @@ export interface SaveData {
   soundPack: PackId;
   ambience: AmbienceId; // background bed, independent of the pack
   reducedMotion: boolean; // calmer splashes and sparks
+  // iPhone app only; the website ignores these
+  touchButtons: boolean; // on-screen buttons as well as gestures
+  haptics: boolean;
+  guideSeen: boolean; // has seen the gesture guide
 }
 
 export const TABLE_SIZE = 5; // entries kept per mode
@@ -199,6 +203,9 @@ export function defaultSave(): SaveData {
     soundPack: "zen",
     ambience: "night",
     reducedMotion: false,
+    touchButtons: false,
+    haptics: true,
+    guideSeen: false,
   };
 }
 

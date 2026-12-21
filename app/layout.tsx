@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Instrument_Sans } from "next/font/google";
+import { Bagel_Fat_One, Fraunces, Instrument_Sans } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "./native.css";
@@ -24,6 +24,17 @@ const ui = Instrument_Sans({
   display: "swap",
 });
 
+// The app's wordmark: fat, blobby letters like squeezed paint. The rest of the
+// app uses the iPhone's own rounded system font (see native.css). Not
+// preloaded, so the website never downloads it.
+const wordmark = Bagel_Fat_One({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-wordmark",
+  display: "block",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: `${GAME_NAME} — a game by zaney.dev`,
   description: "A physics-based colour puzzle where every block splashes into living paint.",
@@ -43,7 +54,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${ui.variable}${native ? " native" : ""}`}>
+    <html lang="en" className={`${display.variable} ${ui.variable}${native ? ` ${wordmark.variable} native` : ""}`}>
       <body>
         {children}
         {/* The app collects nothing, so it ships without web analytics. */}

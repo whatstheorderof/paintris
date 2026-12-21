@@ -204,7 +204,7 @@ const SOFT_DROP = B * 0.79; // cells per frame while held
 // Sideways movement is stepped, not a continuous slide. A tap moves one
 // definite step; holding waits, then repeats. Sliding meant a tap did almost
 // nothing and a hold overshot, which is unusable on a touchscreen.
-const STEP = Math.round(B / 2); // cells per step — two steps to a block
+export const STEP = Math.round(B / 2); // cells per step — two steps to a block
 const DAS_DELAY = 10; // frames held before auto-repeat starts (~170ms)
 const DAS_REPEAT = 4; // frames between repeats (~67ms)
 // A piece rests before it locks, so you always get a moment to place it. Time
@@ -427,10 +427,24 @@ export class Engine {
     }
   }
 
-  /** Move one step sideways, or as far of it as fits. */
-  private stepSideways(dir: number) {
+  /** One step sideways for a finger dragging the piece. False when a wall or
+   *  paint is in the way, so the drag can re-anchor instead of building up. */
+  slide(dir: -1 | 1): boolean {
+    return !this.ended && this.stepSideways(dir);
+  }
+
+  /** Pull the piece down by up to this many cells, following a finger. It
+   *  never locks the piece: the usual resting delay still applies. */
+  pull(cells: number) {
     const p = this.piece;
-    if (!p) return;
+    if (!p || this.ended) return;
+    for (let k = 0; k < cells && !this.collides(p, 0, 1); k++) p.y++;
+  }
+
+  /** Move one step sideways, or as far of it as fits. */
+  private stepSideways(dir: number): boolean {
+    const p = this.piece;
+    if (!p) return false;
     let moved = 0;
     for (let k = 0; k < STEP; k++) {
       if (this.collides(p, dir, 0)) break;
@@ -438,6 +452,7 @@ export class Engine {
       moved++;
     }
     if (moved) this.touchLock();
+    return moved > 0;
   }
 
   /** Placing the piece restarts the lock clock, up to a limit so it can't be
