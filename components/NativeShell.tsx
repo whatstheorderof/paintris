@@ -23,6 +23,8 @@ export default function NativeShell() {
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.origin === window.location.origin) return;
+      // mailto: links are left to the web view, which hands them to Mail.
+      if (a.protocol === "mailto:") return;
       e.preventDefault();
       window.open(a.href, "_blank", "noopener");
     };

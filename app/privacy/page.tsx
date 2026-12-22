@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
+import { SUPPORT_EMAIL, supportMailto } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Privacy — Paint Pour" };
 
@@ -50,7 +51,7 @@ export default function Privacy() {
       <h2>Changes and contact</h2>
       <p>
         If this ever changes, this page will say so first and the date above will move. Questions
-        are welcome through <a href="https://zaney.dev">zaney.dev</a>.
+        are welcome at <a href={supportMailto()}>{SUPPORT_EMAIL}</a>.
       </p>
     </InfoPage>
   );

@@ -8,3 +8,9 @@ export const GAME_NAME = IS_NATIVE ? "Paint Pour" : "Paintris";
  *  so inside the app the link has to name the file. */
 export const pageHref = (page: "privacy" | "support") =>
   IS_NATIVE ? `/${page}/index.html` : `/${page}/`;
+
+/** Contact address for players: the support page, privacy policy and App
+ *  Store listing all use this one. Change it here when it moves. */
+export const SUPPORT_EMAIL = "deathbyleisure@gmail.com";
+export const supportMailto = () =>
+  `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${GAME_NAME} support`)}`;

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
-import { pageHref } from "@/lib/brand";
+import { pageHref, SUPPORT_EMAIL, supportMailto } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Support — Paint Pour" };
 
@@ -8,9 +8,9 @@ export default function Support() {
   return (
     <InfoPage title="Support">
       <p>
-        Found a bug, or have an idea? Get in touch through{" "}
-        <a href="https://zaney.dev">zaney.dev</a>. It helps to say which phone you play on and
-        which mode you were in.
+        Found a bug, or have an idea? Email{" "}
+        <a href={supportMailto()}>{SUPPORT_EMAIL}</a>. It helps to say which phone you play on
+        and which mode you were in.
       </p>
       <h2>Common questions</h2>
       <h3>There&apos;s no sound</h3>
