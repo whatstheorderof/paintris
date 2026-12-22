@@ -53,7 +53,15 @@ export interface PieceDraw {
   color: number;
   ghostDy: number;
   cell: number; // grid cells per block edge
+  calm?: boolean; // calm motion or reduced motion: drips hang still
 }
+
+// A cheap, stable 0..1 hash so each drip keeps its own size and rhythm.
+const hash = (...n: number[]) => {
+  let h = 2166136261;
+  for (const v of n) h = Math.imul(h ^ (v * 374761393 + 668265263), 16777619);
+  return ((h >>> 0) % 10000) / 10000;
+};
 
 export interface PaintRenderer {
   draw(t: number, sparks: Spark[], light: boolean, piece: PieceDraw | null): void;
@@ -195,8 +203,7 @@ export async function createPixiRenderer(
         pieceGfx.endFill();
       }
 
-      // Wet sheen on top faces, and a drip hanging off the lowest edge.
-      let dripAt: [number, number] | null = null;
+      // Wet sheen on the top face.
       let sheenDone = false;
       for (const [bx, by] of p.blocks) {
         const X = (p.x + bx * p.cell) * scale;
@@ -206,20 +213,81 @@ export async function createPixiRenderer(
           pieceGfx.beginFill(0xffffff, 0.24)
             .drawEllipse(X + px * 0.4, Y + px * 0.19, px * 0.24, px * 0.07).endFill();
         }
-        if (!at(bx, by + 1) && (!dripAt || by > dripAt[1] || (by === dripAt[1] && bx < dripAt[0]))) {
-          dripAt = [bx, by];
-        }
       }
-      if (dripAt) {
-        const [bx, by] = dripAt;
-        const X = (p.x + bx * p.cell) * scale + px * 0.68;
-        const Y = (p.y + by * p.cell) * scale + px;
-        const len = px * (0.16 + 0.06 * Math.sin(t * 0.5));
-        const w = px * 0.085;
-        pieceGfx.beginFill(hueAt(bx, by))
-          .drawRect(X - w, Y - 1, w * 2, len)
-          .drawCircle(X, Y + len, w * 1.25)
-          .endFill();
+      drawDrips(p, t, px, hueAt, at);
+    };
+
+    // Paint drips under every block edge that faces down. Each one stretches
+    // and relaxes at its own pace, and some swell into a bead that lets go.
+    // A turn shakes them into new places and they swing for a moment;
+    // sliding drags them back the way the piece came.
+    const drip = { key: "", lastY: 0, lastX: 0, seed: 0, turns: 0, born: 0, swing: 0, lean: 0 };
+    const drawDrips = (
+      p: PieceDraw, t: number, px: number,
+      hueAt: (bx: number, by: number) => number, at: (bx: number, by: number) => boolean,
+    ) => {
+      if (p.color === P.Bomb) return;
+      const key = p.blocks.map(([bx, by]) => bx * 4 + by).join();
+      if (key !== drip.key) {
+        const respawn = !drip.key || p.y < drip.lastY - p.cell;
+        if (respawn) { drip.seed++; drip.turns = 0; drip.swing = 0; }
+        else { drip.turns++; drip.swing = 1; }
+        drip.key = key;
+        drip.born = t;
+        drip.lastX = p.x;
+      }
+      const calm = !!p.calm;
+      const vx = p.x - drip.lastX;
+      drip.lastX = p.x;
+      drip.lastY = p.y;
+      drip.lean += ((calm ? 0 : Math.max(-1, Math.min(1, -vx * 0.35))) - drip.lean) * 0.18;
+      drip.swing *= 0.93;
+      const grow = calm ? 1 : Math.min(1, (t - drip.born) / 4);
+      const ease = 1 - (1 - grow) * (1 - grow);
+
+      for (const [bx, by] of p.blocks) {
+        if (at(bx, by + 1)) continue;
+        const k = hash(bx, by, drip.seed, drip.turns);
+        const spots = k < 0.55 ? [0.22 + k * 0.5] : [0.2 + (k - 0.55) * 0.3, 0.6 + (k - 0.55) * 0.4];
+        const color = hueAt(bx, by);
+        for (const [i, u] of spots.entries()) {
+          const h = hash(bx, by, i, drip.seed, drip.turns, 7);
+          const X = (p.x + bx * p.cell) * scale + px * u;
+          const Y = (p.y + by * p.cell + p.cell) * scale - 0.5;
+          const size = 0.6 + h * 0.5;
+          const rate = 0.35 + h * 0.3;
+          const wave = calm ? 0.5 : 0.5 + 0.5 * Math.sin(t * rate + h * 40);
+          let len = px * (0.12 + 0.16 * wave) * size * ease;
+          const rb = px * (0.07 + 0.04 * size);
+          const sway = (drip.lean * 0.18 + drip.swing * 0.22 * Math.sin((t - drip.born) * 2.2 + i)) * px;
+
+          // Every other drip swells into a bead, lets it go, and starts over.
+          let bead = -1;
+          if (!calm && h > 0.45) {
+            const period = 22 + h * 18;
+            const c = ((t + h * 97) % period) / period;
+            if (c < 0.82) len += px * 0.22 * size * c * ease;
+            else bead = (c - 0.82) / 0.18;
+          }
+          const tip = X + sway;
+          const end = Y + len;
+          const sh = rb * 1.9;
+          pieceGfx.beginFill(color)
+            // a teardrop: wide where it leaves the slab, a thin neck, a round bulb
+            .moveTo(X - sh, Y)
+            .bezierCurveTo(X - rb * 0.5, Y, (X + tip) / 2 - rb * 0.7, Y + (end - Y) * 0.3, (X + tip) / 2 - rb * 0.7, Y + (end - Y) * 0.55)
+            .bezierCurveTo(tip - rb * 0.7, end - rb * 1.1, tip - rb, end - rb * 0.9, tip - rb, end)
+            .arc(tip, end, rb, Math.PI, 0, true)
+            .bezierCurveTo(tip + rb, end - rb * 0.9, tip + rb * 0.7, end - rb * 1.1, (X + tip) / 2 + rb * 0.7, Y + (end - Y) * 0.55)
+            .bezierCurveTo((X + tip) / 2 + rb * 0.7, Y + (end - Y) * 0.3, X + rb * 0.5, Y, X + sh, Y)
+            .closePath()
+            .endFill();
+          if (bead >= 0) {
+            // the bead that let go: falls clear and fades
+            const fall = end + px * (0.25 + 1.4 * bead * bead);
+            pieceGfx.beginFill(color, 1 - bead).drawCircle(tip, fall, rb * (1.15 - 0.4 * bead)).endFill();
+          }
+        }
       }
     };
 

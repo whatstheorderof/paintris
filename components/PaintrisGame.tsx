@@ -482,6 +482,7 @@ export default function PaintrisGame() {
     // The simulation runs on an interval clock, not rAF, so paint keeps
     // flowing when the window is occluded and the browser throttles
     // animation frames. The engine regulates its own 60Hz internally.
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const sim = setInterval(() => {
       const e = engineRef.current;
       if (!e || pausedRef.current) return;
@@ -612,7 +613,8 @@ export default function PaintrisGame() {
       if (glossRef.current) {
         const p = e?.piece;
         glossRef.current.draw(t * 0.05, e ? e.sparks : [], th.light,
-          p ? { blocks: p.blocks, x: p.x, y: p.y, color: p.color, ghostDy: e!.ghostDy(), cell: B } : null);
+          p ? { blocks: p.blocks, x: p.x, y: p.y, color: p.color, ghostDy: e!.ghostDy(), cell: B,
+              calm: !!e!.opts.calm || reducedMotion.matches } : null);
       } else if (ctx2dRef.current && img) {
         // 2D fallback has no mask shader — flatten alpha
         for (let o = 3; o < d.length; o += 4) d[o] = 255;
