@@ -207,6 +207,7 @@ const FLOOD_TO = 0.88; // ...and where it bottoms out
 // board fragments into ever-smaller zones, so easing the bar alone can chase
 // a target it never catches and the game deadlocks.
 const DROWNING = 0.78;
+const SETTLE_AFTER_END = 240; // frames of slumping paint after a run ends
 const LEVEL_STEP = 4000; // score for level 2; each level after costs more
 const CLEAR_ANIM = 32; // frames of glow before removal
 // A chain is one landing setting off a cascade, not "clears that happened to
@@ -322,6 +323,9 @@ export class Engine {
   get piecesLeft(): number | null {
     return this.opts.budget != null ? Math.max(0, this.opts.budget - this.piecesUsed) : null;
   }
+
+  /** Frame at which step() first saw the run over (0 while it's live). */
+  endedFrame = 0;
 
   get ended(): boolean {
     return this.gameOver || this.won;
@@ -738,6 +742,13 @@ export class Engine {
   // Advance the world to "now" at a fixed 60Hz, regardless of how often or
   // from how many drivers this is called — the engine owns its own clock.
   step() {
+    // A finished run lets the paint slump for a few seconds, then the engine
+    // stops for good, so a phone left on the results screen isn't still
+    // simulating thousands of trickling cells.
+    if (this.ended) {
+      if (this.endedFrame === 0) this.endedFrame = this.frame;
+      else if (this.frame - this.endedFrame > SETTLE_AFTER_END) return;
+    }
     const now = performance.now();
     if (this.lastStepAt === 0) this.lastStepAt = now;
     this.stepAcc = Math.min(this.stepAcc + (now - this.lastStepAt), 100);

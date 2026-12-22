@@ -1042,3 +1042,10 @@ kbd {
 
 .previews canvas { width: 64px; height: 40px; display: block; margin-top: 4px; }
 @media (max-width: 640px) { .previews canvas { width: 48px; height: 30px; } }
+
+/* A lost puzzle shows how close each colour came to its goal. */
+.near-miss { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; font-size: 15px; font-weight: 600; }
+.near-miss li { display: flex; align-items: center; gap: 7px; }
+.near-miss i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.near-miss span { opacity: .65; font-weight: 500; }
+.near-miss li.hit span::after { content: " ✓"; }

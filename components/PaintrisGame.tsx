@@ -1264,6 +1264,16 @@ export default function PaintrisGame() {
             ) : (
               <p className="tag">score {result.score.toLocaleString()} · best {result.best.toLocaleString()}</p>
             )}
+            {result.kind === "lose" && (engineRef.current?.progress.length ?? 0) > 0 && (
+              <ul className="near-miss" aria-label="How close you got">
+                {engineRef.current!.progress.map((p) => (
+                  <li key={p.color} className={p.pct >= p.target ? "hit" : ""}>
+                    <i style={{ background: `rgb(${RGB[p.color].join(",")})` }} />
+                    {COLOR_NAMES[p.color]} {Math.floor(p.pct)}% <span>of {p.target}%</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {!IS_NATIVE && <p className="tag">+{result.earned} paint drops</p>}
             <button className="play" onClick={() => startGame(setupRef.current)}>
               {result.kind === "win" ? "Paint more" : "Paint again"}
