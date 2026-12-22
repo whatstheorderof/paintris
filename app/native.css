@@ -456,3 +456,8 @@ html.native .paywall button:disabled { opacity: 0.5; }
 .paywall-dabs i:nth-child(3) { background: #f7c948; }
 .paywall-dabs i:nth-child(4) { background: #3ec96e; }
 .paywall-dabs i:nth-child(5) { background: #2f7fe8; }
+
+/* Settings footer in the app: restore result, privacy policy and support. */
+html.native .settings-note { font-size: 13px; opacity: 0.8; margin: 2px 0 6px; text-align: center; }
+html.native .settings-links { display: flex; gap: 18px; justify-content: center; margin-top: 6px; font-size: 13px; }
+html.native .settings-links a { color: inherit; opacity: 0.7; text-underline-offset: 3px; padding: 10px 4px; }

@@ -29,8 +29,8 @@ export default function AppPage() {
         game is right here.
       </p>
       <p>
-        <a href="/">Play Paintris in your browser</a> · <a href="/privacy">Privacy</a> ·{" "}
-        <a href="/support">Support</a>
+        <a href="/">Play Paintris in your browser</a> · <a href="/privacy/">Privacy</a> ·{" "}
+        <a href="/support/">Support</a>
       </p>
     </InfoPage>
   );

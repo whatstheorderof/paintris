@@ -174,6 +174,7 @@ export default function PaintrisGame() {
   // always true, so nothing below ever locks.
   const store = useStore();
   const [paywall, setPaywall] = useState(false);
+  const [restoreNote, setRestoreNote] = useState("");
   const locked = (kind: keyof typeof FREE, id: string) => !store.full && !FREE[kind].includes(id);
   // A refunded purchase shouldn't leave paid choices switched on.
   useEffect(() => {
@@ -1170,12 +1171,29 @@ export default function PaintrisGame() {
                     </span>
                     {!store.full && <span className="setting-price">{store.price ?? "›"}</span>}
                   </button>
+                  {!store.full && (
+                    <button className="link-btn" onClick={async () => {
+                      const r = await store.restore();
+                      setRestoreNote(r === "restored" ? "Restored. Everything is unlocked."
+                        : r === "none" ? "No earlier purchase found for this Apple Account."
+                        : r === "failed" ? "The App Store can't be reached right now." : "");
+                    }}>Restore purchases</button>
+                  )}
+                  {restoreNote && <p className="settings-note" role="status">{restoreNote}</p>}
                   {store.full && store.testMode && (
                     <button className="link-btn" onClick={store.resetTest}>Reset test purchase</button>
                   )}
                 </>
               )}
               {IS_NATIVE && soundPacks}
+              {/* App Review wants the privacy policy reachable inside the app.
+                  These are bundled pages, so they open offline. */}
+              {IS_NATIVE && (
+                <nav className="settings-links" aria-label="About">
+                  <a href="/privacy/">Privacy policy</a>
+                  <a href="/support/">Support</a>
+                </nav>
+              )}
             </div>
             {backButton}
           </div>

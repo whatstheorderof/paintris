@@ -29,7 +29,7 @@ export default function Support() {
       </p>
       <h3>I bought the full game but it&apos;s locked</h3>
       <p>
-        In the iPhone app, open Settings, tap Full game, then Restore purchases. Use the same Apple
+        In the iPhone app, open Settings and tap Restore purchases. Use the same Apple
         Account you bought it with. It&apos;s a one-time purchase, so you never pay twice. Apple
         handles refunds at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.
       </p>
@@ -39,7 +39,7 @@ export default function Support() {
         between devices.
       </p>
       <p>
-        <a href="/privacy">Privacy policy</a>
+        <a href="/privacy/">Privacy policy</a>
       </p>
     </InfoPage>
   );

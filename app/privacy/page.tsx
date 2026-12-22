@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy — Paint Pour" };
 export default function Privacy() {
   return (
     <InfoPage title="Privacy">
-      <p className="info-date">Last updated 21 December 2026</p>
+      <p className="info-date">Last updated 22 December 2026</p>
       <p>
         This covers Paint Pour, the iPhone app, and Paintris, the same game on the web. Neither
         asks who you are. There are no accounts, no sign-in and no ads, and the
@@ -23,6 +23,18 @@ export default function Privacy() {
         The app has one optional purchase, which unlocks the full game. Apple handles the payment,
         and the app only learns whether this Apple Account owns the unlock. It never sees your
         name, email or card details.
+      </p>
+      <h2>Keeping and deleting your data</h2>
+      <p>
+        Your progress stays on your device until you delete it. To delete it, delete the app, or
+        on the website clear the site&apos;s data in your browser. Nothing is kept anywhere else,
+        so there is nothing for us to delete on request and no consent to withdraw.
+      </p>
+      <h2>Other companies</h2>
+      <p>
+        Paint Pour shares no data with anyone. The only other company involved is Apple, which
+        handles the optional purchase under{" "}
+        <a href="https://www.apple.com/legal/privacy/">Apple&apos;s own privacy policy</a>.
       </p>
       <h2>The website</h2>
       <p>
