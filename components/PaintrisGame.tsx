@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GAME_NAME, IS_NATIVE } from "@/lib/brand";
+import { GAME_NAME, IS_NATIVE, pageHref } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
@@ -1190,8 +1190,8 @@ export default function PaintrisGame() {
                   These are bundled pages, so they open offline. */}
               {IS_NATIVE && (
                 <nav className="settings-links" aria-label="About">
-                  <a href="/privacy/">Privacy policy</a>
-                  <a href="/support/">Support</a>
+                  <a href={pageHref("privacy")}>Privacy policy</a>
+                  <a href={pageHref("support")}>Support</a>
                 </nav>
               )}
             </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
+import { pageHref } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Support — Paint Pour" };
 
@@ -39,7 +40,7 @@ export default function Support() {
         between devices.
       </p>
       <p>
-        <a href="/privacy/">Privacy policy</a>
+        <a href={pageHref("privacy")}>Privacy policy</a>
       </p>
     </InfoPage>
   );
