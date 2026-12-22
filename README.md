@@ -127,9 +127,9 @@ it falls back to plain 2D canvas.
 Progress lives in `localStorage` under `paintris-save-v1` — scores, unlocked
 canvases, drops and settings.
 
-## iPhone app
+## iPhone and iPad app
 
-The same game ships as an iPhone app, **Paint Pour**, through Capacitor. See
+The same game ships as an iPhone and iPad app, **Paint Pour**, through Capacitor. See
 [docs/ios.md](docs/ios.md) for building, running and releasing it.
 
 ## Stack

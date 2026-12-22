@@ -9,19 +9,19 @@ export default function Support() {
     <InfoPage title="Support">
       <p>
         Found a bug, or have an idea? Email{" "}
-        <a href={supportMailto()}>{SUPPORT_EMAIL}</a>. It helps to say which phone you play on
+        <a href={supportMailto()}>{SUPPORT_EMAIL}</a>. It helps to say which device you play on
         and which mode you were in.
       </p>
       <h2>Common questions</h2>
       <h3>There&apos;s no sound</h3>
       <p>
-        The iPhone app follows the silent switch, so check it isn&apos;t on. Paint Pour plays
+        The iPhone and iPad app follows silent mode, so check it isn&apos;t on. Paint Pour plays
         alongside your own music, so turn that down if you can&apos;t hear the game over it. Sound
         packs and background beds are under Settings in the game.
       </p>
       <h3>How do I play?</h3>
       <p>
-        On iPhone, drag to move, tap to turn, flick down to drop and swipe up to hold. If you
+        On iPhone and iPad, drag to move, tap to turn, flick down to drop and swipe up to hold. If you
         prefer buttons, turn them on in Settings. On the web, use the arrow keys or the buttons
         under the board. Build up big
         connected patches of one colour and they pop. Colours mix where they touch: red and blue
@@ -30,8 +30,9 @@ export default function Support() {
       </p>
       <h3>I bought the full game but it&apos;s locked</h3>
       <p>
-        In the iPhone app, open Settings and tap Restore purchases. Use the same Apple
-        Account you bought it with. It&apos;s a one-time purchase, so you never pay twice. Apple
+        In the iPhone or iPad app, open Settings and tap Restore purchases. Use the same Apple
+        Account you bought it with. It&apos;s a one-time purchase that covers both iPhone and iPad, so
+        you never pay twice. Apple
         handles refunds at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.
       </p>
       <h3>Will I lose my progress?</h3>

@@ -461,3 +461,116 @@ html.native .paywall button:disabled { opacity: 0.5; }
 html.native .settings-note { font-size: 13px; opacity: 0.8; margin: 2px 0 6px; text-align: center; }
 html.native .settings-links { display: flex; gap: 18px; justify-content: center; margin-top: 6px; font-size: 13px; }
 html.native .settings-links a { color: inherit; opacity: 0.7; text-underline-offset: 3px; padding: 10px 4px; }
+
+/* ==== iPad ===============================================================
+   Anything wider than a phone, either way up, and any window size in Split
+   View or Stage Manager. Narrower windows get the iPhone layout above.
+   Playing: the board stands full height in the middle, score and hold on its
+   left, pause and next on its right. */
+
+@media (min-width: 641px) {
+  html.native .wrap.menus .panel, html.native .panel .box { display: none; }
+
+  html.native .wrap:not(.menus) {
+    --rail: 100px; /* the least room either side of the board */
+    display: grid;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    gap: 14px 18px;
+    align-items: start;
+    padding: calc(var(--safe-t) + 14px) 14px calc(var(--safe-b) + 14px);
+  }
+  html.native .wrap:not(.menus) .board { grid-area: 1 / 2 / -1 / 3; align-self: center; }
+  html.native .wrap:not(.menus) .board canvas {
+    height: min(
+      calc(100dvh - var(--safe-t) - var(--safe-b) - 30px),
+      calc((100vw - 2 * var(--rail) - 66px) * 2)
+    ) !important;
+  }
+  html.native .wrap.paused .board { z-index: 10; }
+
+  /* the panel's pieces sit straight on the grid */
+  html.native .wrap:not(.menus) :is(.panel, .hud, .touch, .touch-row) { display: contents; }
+
+  html.native .hud-score {
+    grid-area: 1 / 1;
+    justify-self: end;
+    width: min(100%, 240px);
+    min-height: 56px;
+    padding: 0;
+    text-align: right;
+    container-type: inline-size;
+  }
+  html.native .hud-score .val { font-size: clamp(17px, 20cqw, 44px); }
+  html.native .hud label { font-size: 14px; }
+  html.native .hud .round-btn { grid-area: 1 / 3; justify-self: end; width: 56px; height: 56px; }
+  html.native .slot { width: min(100%, 150px); height: auto; padding: 10px 0 8px; border-radius: 20px; }
+  html.native .slot canvas { width: 86%; height: auto; aspect-ratio: 8 / 5; }
+  html.native button.slot { grid-area: 2 / 1; justify-self: end; }
+  html.native div.slot { grid-area: 2 / 3; }
+
+  html.native :is(.level-stat, .pieces-stat, .targets) { justify-self: end; width: min(100%, 150px); }
+  html.native :is(.level-stat, .pieces-stat) { grid-area: 3 / 1; }
+  html.native .targets { grid-area: 4 / 1; gap: 12px; }
+  html.native :is(.level-stat, .pieces-stat, .target) label { font-size: 15px; }
+  html.native .bar { height: 8px; border-radius: 4px; }
+
+  /* the optional buttons go to the bottom corners, under each thumb */
+  html.native .ctl { --half: min(50% - 5px, 112px); --full: min(100%, 234px); width: var(--full); height: 64px; min-width: 0; }
+  html.native .touch-row:first-child .ctl { height: 84px; font-size: 30px; }
+  html.native .touch-row:first-child .ctl:nth-child(1) { grid-area: 6 / 1; width: var(--half); }
+  html.native .touch-row:first-child .ctl:nth-child(3) { grid-area: 6 / 1; width: var(--half); margin-left: calc(var(--half) + 10px); }
+  html.native .touch-row:first-child .ctl:nth-child(2) { grid-area: 6 / 3; justify-self: end; }
+  html.native .touch-row:last-child .ctl:nth-child(1) { grid-area: 7 / 3; justify-self: end; }
+  html.native .touch-row:last-child .ctl:nth-child(2) { grid-area: 7 / 1; }
+
+  html.native .flooding { font-size: 16px; padding: 8px 18px; border-radius: 20px; }
+
+  /* ---- menus ---- */
+
+  html.native .overlay { gap: 22px; padding: calc(var(--safe-t) + 24px) 32px calc(var(--safe-b) + 28px); }
+  html.native .nav-head::before { inset: calc(-24px - var(--safe-t)) -32px -14px; }
+  html.native .title.small { font-size: 36px; }
+  html.native .tag { font-size: 19px; }
+  html.native :is(.home, .onboard) .title { font-size: min(15vw, 19dvh, 150px); }
+  html.native :is(.home, .onboard) .drip.runs::after { width: 0.092em; height: 0.105em; }
+  html.native :is(.home, .onboard) .drip.runs::before { top: calc(88% + 0.066em); width: 0.118em; height: 0.118em; }
+  html.native .tiles { max-width: 880px; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  html.native .tile { height: clamp(96px, 17dvh, 210px); padding: 20px 22px; border-radius: 30px; }
+  html.native .tile-name { font-size: 32px; }
+  html.native .tile-blurb { font-size: 17px; }
+  html.native .tile .icon { top: 20px; right: 20px; width: 28px; height: 28px; }
+  html.native .dock { max-width: 680px; }
+  html.native .dock button { font-size: 15px; min-height: 64px; }
+
+  html.native :is(.settings-list, .pause-panel, .pause-bar, .periods, .score-modes, .ranks) { max-width: 640px; }
+  html.native .pack-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  html.native .swatches { max-width: 880px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+  html.native .swatch { padding: 10px; }
+  html.native .swatch .chip { height: 110px; }
+  html.native .menu-modes { max-width: 760px; gap: 18px; }
+  html.native .puzzle-list .mode-btn::before { height: 110px; }
+  html.native .chip-name { font-size: 24px; }
+  html.native :is(.mode-btn small, .mode-btn .best, .setting-text small, .pack small, .block-note, .swatch-status) { font-size: 15px; }
+
+  html.native .rules-sheet { max-width: 760px; padding: 22px 26px; }
+  html.native :is(.rules-sheet, .pause-panel) .gestures { display: grid; grid-template-columns: 1fr 1fr; max-width: none; }
+  html.native .keys-note { grid-column: 1 / -1; font-size: 16px !important; opacity: 0.8; }
+  html.native .guide { max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  html.native .guide section { display: flex; flex-direction: column; justify-content: space-between; }
+  html.native .g-pool { gap: 28px; margin: auto; }
+
+  html.native .paused-overlay { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  html.native .pause-main { max-width: 480px; }
+  html.native .paywall { padding: calc(var(--safe-t) + 24px) 32px calc(var(--safe-b) + 36px); }
+  html.native .paywall-body { max-width: 480px; }
+  html.native .paywall h2 { font-size: 44px; }
+
+  html.native .onboard h2 { font-size: 46px; }
+  html.native .onboard p { font-size: 24px; max-width: 520px; }
+  html.native .onboard .gestures li { font-size: 25px; }
+  html.native .onboard .keys-note { font-size: 18px !important; max-width: 340px; }
+  html.native .mix-demo { zoom: 1.4; }
+}

@@ -1,7 +1,8 @@
-// Takes App Store screenshots of the iOS build in a headless phone-sized
-// browser. Run after `npm run build:native`:
+// Takes App Store screenshots of the iOS build in a headless browser the size
+// of each device. Run after `npm run build:native`:
 //
 //   npm run ios:shots                    # serves ./out and shoots every size
+//   npm run ios:shots -- --only ipad     # just the sizes whose name has "ipad"
 //   npm run ios:shots -- --url http://localhost:3002   # or shoot a running dev server
 //
 // Writes PNGs (no alpha, as App Store Connect requires) to
@@ -13,15 +14,19 @@ import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 
-// Logical size × 3 gives the pixel sizes App Store Connect accepts.
+// Logical size × scale gives the pixel sizes App Store Connect accepts.
 const SIZES = [
-  { name: "6.9in-1320x2868", width: 440, height: 956 },
-  { name: "6.5in-1242x2688", width: 414, height: 896 },
-  { name: "6.3in-1206x2622", width: 402, height: 874 },
+  { name: "6.9in-1320x2868", width: 440, height: 956, scale: 3 },
+  { name: "6.5in-1242x2688", width: 414, height: 896, scale: 3 },
+  { name: "6.3in-1206x2622", width: 402, height: 874, scale: 3 },
+  // One iPad size is enough: App Store Connect scales it down for the others.
+  { name: "ipad-13in-2064x2752", width: 1032, height: 1376, scale: 2 },
+  { name: "ipad-13in-landscape-2752x2064", width: 1376, height: 1032, scale: 2 },
 ];
 
 const args = process.argv.slice(2);
 const urlArg = args.includes("--url") ? args[args.indexOf("--url") + 1] : null;
+const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : "";
 const outRoot = resolve("assets/ios/screenshots");
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".txt": "text/plain" };
@@ -60,7 +65,7 @@ async function shoot(baseUrl, size) {
   const browser = await chromium.launch(process.env.CH ? { executablePath: process.env.CH } : {});
   const page = await browser.newPage({
     viewport: { width: size.width, height: size.height },
-    deviceScaleFactor: 3,
+    deviceScaleFactor: size.scale,
     isMobile: true,
     hasTouch: true,
   });
@@ -86,10 +91,8 @@ async function shoot(baseUrl, size) {
 
   await page.getByLabel("Pause").click();
   await sleep(400);
-  await button("SOUND").click();
-  await sleep(300);
-  await snap("03-pause-sound.png");
-  await button("END SESSION").click();
+  await snap("03-pause.png");
+  await button("End game").click();
   await sleep(800);
   // A first run usually makes the top five, which asks for initials before
   // the menu. Step through whatever comes up until the main menu is back.
@@ -113,6 +116,6 @@ async function shoot(baseUrl, size) {
 
 const server = urlArg ? null : await serveOut();
 const baseUrl = urlArg ?? `http://localhost:${server.address().port}/`;
-for (const size of SIZES) await shoot(baseUrl, size);
+for (const size of SIZES.filter((s) => s.name.includes(only))) await shoot(baseUrl, size);
 server?.close();
 console.log(`Saved to ${outRoot}`);

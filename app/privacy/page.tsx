@@ -9,11 +9,11 @@ export default function Privacy() {
     <InfoPage title="Privacy">
       <p className="info-date">Last updated 22 December 2026</p>
       <p>
-        This covers Paint Pour, the iPhone app, and Paintris, the same game on the web. Neither
+        This covers Paint Pour, the iPhone and iPad app, and Paintris, the same game on the web. Neither
         asks who you are. There are no accounts, no sign-in and no ads, and the
         game never sends your scores or settings anywhere.
       </p>
-      <h2>The iPhone app</h2>
+      <h2>The iPhone and iPad app</h2>
       <p>
         The app collects no data. Your progress (high scores, the initials you enter, unlocked
         canvases, paint drops and settings) is saved only on your device, and deleting the app

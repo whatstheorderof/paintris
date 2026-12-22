@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GAME_NAME, IS_NATIVE, pageHref } from "@/lib/brand";
+import { GAME_NAME, IS_NATIVE, isIPad, pageHref } from "@/lib/brand";
 import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
@@ -626,8 +626,9 @@ export default function PaintrisGame() {
         const drawPreview = (cv: HTMLCanvasElement | null, piece: Piece | null) => {
           if (!cv) return;
           const pctx = cv.getContext("2d")!;
-          // backing store is 2x the CSS size so it stays crisp on phones
-          pctx.setTransform(2, 0, 0, 2, 0, 0);
+          // drawn on a 64 x 40 grid; the backing store is larger to stay crisp
+          const px = cv.width / 64;
+          pctx.setTransform(px, 0, 0, px, 0, 0);
           pctx.clearRect(0, 0, 64, 40);
           if (!piece) return;
           // a piece held after turning can be four blocks tall: shrink to fit
@@ -680,7 +681,8 @@ export default function PaintrisGame() {
     const down = (ev: KeyboardEvent) => {
       const e = engineRef.current;
       if (screen === "menu") {
-        if (ev.key === "Enter") startGame({ mode: "classic" });
+        // the app can have the welcome or unlock screen open over the menu
+        if (ev.key === "Enter" && !IS_NATIVE) startGame({ mode: "classic" });
         return;
       }
       if (screen === "name") {
@@ -714,7 +716,10 @@ export default function PaintrisGame() {
       else if (ev.key === "ArrowDown" || ev.key === "s") e.softDrop = true;
       else if (ev.key === " " && !ev.repeat) { ev.preventDefault(); e.hardDrop(); }
       else if ((ev.key === "c" || ev.key === "C" || ev.key === "Shift") && !ev.repeat) e.hold();
-      else if (ev.key === "Escape") endGameRef.current("end");
+      else if (ev.key === "Escape") {
+        if (IS_NATIVE) pause(); // an iPad keyboard shouldn't end a run in one press
+        else endGameRef.current("end");
+      }
     };
     const up = (ev: KeyboardEvent) => {
       const e = engineRef.current;
@@ -796,6 +801,7 @@ export default function PaintrisGame() {
       <li><Icon name="tap" /><span><b>Tap</b> to turn</span></li>
       <li><Icon name="down" /><span><b>Flick down</b> to drop</span></li>
       <li><Icon name="up" /><span><b>Swipe up</b> to hold</span></li>
+      {isIPad() && <li className="keys-note">With a keyboard: arrows move and turn, space drops, C holds.</li>}
     </ul>
   ) : (
     <ul className="keylist">
@@ -828,8 +834,9 @@ export default function PaintrisGame() {
   // App only. Shared between the settings screen and the pause menu.
   const touchSettings = (
     <>
-      {toggleRow("touchButtons", "On-screen buttons", "adds buttons under the board")}
-      {toggleRow("haptics", "Haptics", "small taps you can feel")}
+      {toggleRow("touchButtons", "On-screen buttons", isIPad() ? "adds buttons beside the board" : "adds buttons under the board")}
+      {/* no iPad has the hardware, and a switch that does nothing looks broken */}
+      {!isIPad() && toggleRow("haptics", "Haptics", "small taps you can feel")}
     </>
   );
 
@@ -1058,7 +1065,7 @@ export default function PaintrisGame() {
               <button className="side-btn" onClick={() => setScreen("settings")}>Settings</button>
             </nav>
             {/* The website points to the iPhone app, which is called Paint Pour. */}
-            {!IS_NATIVE && <a className="app-link" href="/app">Coming to iPhone as Paint Pour</a>}
+            {!IS_NATIVE && <a className="app-link" href="/app">Coming to iPhone and iPad as Paint Pour</a>}
             <a className="credit" href="https://zaney.dev" target="_blank" rel="noopener noreferrer">
               a game by zaney.dev
             </a>
@@ -1325,12 +1332,12 @@ export default function PaintrisGame() {
             </div>
             <div className="slot" aria-label="Next piece">
               <label>Next</label>
-              <canvas ref={nextRef} width={128} height={80} />
+              <canvas ref={nextRef} width={256} height={160} />
             </div>
             <button className="slot" aria-label="Hold piece"
               onClick={() => { engineRef.current?.hold(); haptic("light"); }}>
               <label>Hold</label>
-              <canvas ref={holdRef} width={128} height={80} />
+              <canvas ref={holdRef} width={256} height={160} />
             </button>
             <button className="round-btn" onClick={pause} aria-label="Pause"><Icon name="pause" /></button>
           </div>

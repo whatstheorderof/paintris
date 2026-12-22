@@ -1,10 +1,10 @@
-# iPhone app (Paint Pour)
+# iPhone and iPad app (Paint Pour)
 
 On the App Store the game is called **Paint Pour**, to steer clear of
 "-tris" names. The website still says Paintris. `lib/brand.ts` picks the
 name the player sees.
 
-The iPhone app is the same game, built as a static site and wrapped in a
+The app runs on iPhone and iPad from one App Store listing. It is the same game, built as a static site and wrapped in a
 native shell with [Capacitor](https://capacitorjs.com) 9. The game files ship
 inside the app, so it plays offline and never loads from the website.
 
@@ -44,13 +44,27 @@ The Vercel build doesn't set it, so the website is unchanged.
 
 Native project settings, all in `ios/App/`:
 
-- iPhone only, portrait only, status bar hidden.
+- iPhone and iPad (`TARGETED_DEVICE_FAMILY = "1,2"`). iPhone is portrait only,
+  iPad turns all four ways. Status bar hidden.
+- `UIRequiresFullScreen` is left out on purpose: Apple has deprecated it, and
+  the layout copes with any window size in Split View and Stage Manager.
 - Audio session is **ambient**: the game plays over the player's own music
   and follows the silent switch. Change `.ambient` to `.playback` in
   `AppDelegate.swift` if the sound should ignore the silent switch.
 - `PrivacyInfo.xcprivacy` declares no tracking and no collected data.
 - `ITSAppUsesNonExemptEncryption = NO`, so uploads skip the export
   compliance question.
+
+## iPad layout
+
+The iPad block at the end of `app/native.css` applies to any window wider than
+640px; narrower ones (Split View) get the iPhone layout. The board stands full
+height in the middle, score and hold on its left, pause and next on its right,
+and the optional buttons sit in the bottom corners. Gestures work anywhere on
+the screen, including beside the board.
+
+`isIPad()` in `lib/brand.ts` covers wording and hides the Haptics switch, since
+no iPad can play them. With a keyboard, Escape pauses rather than ending the run.
 
 ## The full-game purchase
 
@@ -83,9 +97,9 @@ npx playwright install chromium   # first time only
 npm run ios:shots
 ```
 
-This writes five screenshots for each of the 6.9", 6.5" and 6.3" iPhone sizes
-to `assets/ios/screenshots/` (not committed). Play is random, so re-run until
-the boards look good.
+This writes five screenshots for each of the 6.9", 6.5" and 6.3" iPhone sizes and
+for the 13" iPad, upright and landscape, to `assets/ios/screenshots/` (not committed). Play is random, so re-run until
+the boards look good. Add `-- --only ipad` to shoot just those sizes.
 
 ## Releasing an update
 

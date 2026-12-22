@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { isIPad } from "@/lib/brand";
 import { haptic } from "@/lib/haptics";
 
 // The app's first-launch screens: three pages you swipe or step through.
@@ -38,7 +39,7 @@ export default function Onboarding({ title, controls, background, onDone }: {
           <p>Pool one colour until the patch is big enough to pop. Red and blue make purple, and blends pop too.</p>
         </section>
         <section aria-label="Controls">
-          <h2>Play with your thumb</h2>
+          <h2>{isIPad() ? "Play by touch" : "Play with your thumb"}</h2>
           {controls}
         </section>
       </div>
