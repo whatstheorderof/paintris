@@ -6,12 +6,13 @@ import { IS_NATIVE } from "./brand";
 
 export type BuyResult = "purchased" | "cancelled" | "pending" | "unavailable" | "failed";
 
-interface Status { unlocked: boolean; price?: string; testMode: boolean }
+/** `unlocked` is missing when the App Store did not say. */
+interface Status { unlocked?: boolean; price?: string; testMode: boolean }
 
 interface StorePlugin {
   status(): Promise<Status>;
   buy(): Promise<{ result: BuyResult }>;
-  restore(): Promise<{ unlocked: boolean; cancelled?: boolean }>;
+  restore(): Promise<{ unlocked?: boolean; cancelled?: boolean }>;
   resetTest(): Promise<void>;
   addListener(e: "change", fn: (s: { unlocked: boolean }) => void): Promise<PluginListenerHandle>;
 }
@@ -62,10 +63,10 @@ export function useStore() {
     if (!Store) return;
     try {
       const s = await Store.status();
-      setFull(s.unlocked);
+      if (s.unlocked !== undefined) setFull(s.unlocked);
       setPrice(s.price ?? null);
       setTestMode(s.testMode);
-      setChecked(true);
+      if (s.unlocked !== undefined) setChecked(true);
     } catch { /* keep what we remembered */ }
   }, [setFull]);
 
@@ -96,7 +97,7 @@ export function useStore() {
     if (!Store) return "none";
     try {
       const r = await Store.restore();
-      setFull(r.unlocked);
+      if (r.unlocked !== undefined) setFull(r.unlocked);
       return r.unlocked ? "restored" : r.cancelled ? "cancelled" : "none";
     } catch {
       return "failed";

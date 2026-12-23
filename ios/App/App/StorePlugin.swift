@@ -36,15 +36,19 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func status(_ call: CAPPluginCall) {
         Task {
-            let product = try? await Product.products(for: [Self.productID]).first
-            let real = await Self.owned()
+            async let found = Self.product()
+            async let ownership = Self.ownedOrUnknown()
+            let (product, real) = await (found, ownership)
             #if DEBUG
-            if product == nil && !real {
+            if product == nil && real != true {
                 call.resolve(["unlocked": Self.testOwned, "price": "£3.99", "testMode": true])
                 return
             }
             #endif
-            var result: [String: Any] = ["unlocked": real, "testMode": false]
+            // With no answer about ownership, "unlocked" is left out and the web side keeps
+            // what it remembered, so a paying player is never locked out by a slow App Store.
+            var result: [String: Any] = ["testMode": false]
+            if let real { result["unlocked"] = real }
             if let product { result["price"] = product.displayPrice }
             call.resolve(result)
         }
@@ -53,7 +57,7 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func buy(_ call: CAPPluginCall) {
         Task {
             do {
-                guard let product = try await Product.products(for: [Self.productID]).first else {
+                guard let product = await Self.product() else {
                     #if DEBUG
                     await self.testBuy(call)
                     #else
@@ -84,16 +88,22 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func restore(_ call: CAPPluginCall) {
         Task {
             #if DEBUG
-            if (try? await Product.products(for: [Self.productID]).first) == nil {
+            if await Self.product() == nil {
                 call.resolve(["unlocked": Self.testOwned])
                 return
             }
             #endif
             do {
                 try await AppStore.sync()
-                call.resolve(["unlocked": await Self.owned()])
+                guard let real = await Self.ownedOrUnknown() else {
+                    call.reject("The App Store did not answer")
+                    return
+                }
+                call.resolve(["unlocked": real])
             } catch StoreKitError.userCancelled {
-                call.resolve(["unlocked": await Self.owned(), "cancelled": true])
+                var result: [String: Any] = ["cancelled": true]
+                if let real = await Self.ownedOrUnknown() { result["unlocked"] = real }
+                call.resolve(result)
             } catch {
                 call.reject("The App Store could not be reached")
             }
@@ -105,6 +115,31 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
         Self.testOwned = false
         #endif
         call.resolve()
+    }
+
+    /// StoreKit can leave these two questions unanswered for good (seen on a freshly set up
+    /// iPad simulator), which would leave the unlock screen's buttons greyed out.
+    private static func product() async -> Product? {
+        await answer(within: 15) { try? await Product.products(for: [productID]).first } ?? nil
+    }
+
+    private static func ownedOrUnknown() async -> Bool? {
+        await answer(within: 8) { await owned() }
+    }
+
+    /// The result of `work`, or nil once the time is up, even if `work` ignores cancellation.
+    private static func answer<T: Sendable>(
+        within seconds: UInt64, _ work: @escaping @Sendable () async -> T
+    ) async -> T? {
+        let (stream, continuation) = AsyncStream.makeStream(of: T?.self)
+        let task = Task { continuation.yield(await work()) }
+        let timer = Task {
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            continuation.yield(nil)
+        }
+        defer { task.cancel(); timer.cancel() }
+        for await first in stream { return first }
+        return nil
     }
 
     private static func owned() async -> Bool {
