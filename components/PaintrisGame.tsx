@@ -358,8 +358,9 @@ export default function PaintrisGame() {
           shake(1.5 + 2.5 * slam, true);
         } else sfxRef.current.land(0.55);
       }
-      if (ev === "boom") { sfxRef.current.boom(); haptic("medium"); shake(4); }
-      if (ev === "blast") { sfxRef.current.blast(); haptic("success"); shake(7); }
+      // a rush of air, then the blast a beat later, with the flash and buzz
+      if (ev === "boom") { sfxRef.current.whoosh(0.8); setTimeout(() => sfxRef.current.boom(), 45); haptic("medium"); shake(4); }
+      if (ev === "blast") { sfxRef.current.whoosh(1); setTimeout(() => sfxRef.current.blast(), 45); haptic("success"); shake(7); }
       if (ev === "clear") {
         const chain = n ?? 1;
         sfxRef.current.clear(3 + chain);

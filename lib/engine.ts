@@ -704,6 +704,10 @@ export class Engine {
       }
     }
     this.burstSparks(cx, Math.max(0, cy), P.Explosive, 220);
+    this.flashRim(cx - BOOM_RADIUS - 3, cx + BOOM_RADIUS + 3, cy - BOOM_RADIUS - 3);
+    this.rings.push({ x: cx, y: Math.max(0, cy), color: P.Explosive, age: 0, life: 28, size: BOOM_RADIUS * 1.6 });
+    this.embers(cx, cy, P.Explosive, this.opts.calm ? 6 : 16);
+    this.hitStop(4);
     this.score += 150;
     this.onEvent("boom");
     this.spawn();
@@ -730,6 +734,7 @@ export class Engine {
       }
     }
     this.burstSparks(cx, cy, P.Bomb, 160);
+    this.flashRim(Math.floor(cx - BOMB_REACH - 4), Math.ceil(cx + BOMB_REACH + 4), Math.floor(cy - BOMB_REACH - 4));
     this.rings.push({ x: cx, y: cy, color: P.Bomb, age: 0, life: 34, size: 90 });
     this.embers(cx, cy + 20, P.Bomb, this.opts.calm ? 10 : 30);
     this.score += 500 + gone;
@@ -749,6 +754,19 @@ export class Engine {
       vy: -(1.4 + this.rnd() * 2.6) * k,
       life: 34 + this.rnd() * 34,
     });
+  }
+
+  /** Paint left at the edge of a hole flashes white: it flinches. */
+  private flashRim(x0: number, x1: number, y0: number) {
+    const frames = this.opts.calm ? 3 : 6;
+    for (let y = Math.max(1, y0); y < ROWS - 1; y++) {
+      for (let x = Math.max(1, x0); x < Math.min(COLS - 1, x1); x++) {
+        const i = y * COLS + x;
+        if (this.grid[i] === P.Empty) continue;
+        if (this.grid[i - 1] === P.Empty || this.grid[i + 1] === P.Empty || this.grid[i - COLS] === P.Empty)
+          this.flash[i] = frames;
+      }
+    }
   }
 
   /** The paint a piece just set down shows white for a few frames: the hit. */

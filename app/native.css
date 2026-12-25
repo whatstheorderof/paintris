@@ -565,7 +565,10 @@ html.native .settings-links a { color: inherit; opacity: 0.7; text-underline-off
   html.native .paused-overlay { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   html.native .pause-main { max-width: 480px; }
   html.native .paywall { padding: calc(var(--safe-t) + 24px) 32px calc(var(--safe-b) + 36px); }
-  html.native .paywall-body { max-width: 480px; }
+  /* on a big screen the offer and its button sit together in the middle,
+     not with the button stranded at the foot of the page */
+  html.native .paywall-body { max-width: 480px; flex: 0 0 auto; margin: auto 0 28px; }
+  html.native .paywall > :last-child { margin-bottom: auto; }
   html.native .paywall h2 { font-size: 44px; }
 
   html.native .onboard h2 { font-size: 46px; }
