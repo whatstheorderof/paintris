@@ -150,7 +150,15 @@ export interface Spark {
   vy: number;
   life: number;
   color: number;
+  g?: number; // gravity; embers barely fall
 }
+
+/** A ring of light spreading from a pop or a bomb, drawn by the renderer. */
+export interface Ring { x: number; y: number; color: number; age: number; life: number; size: number }
+
+/** The streak a hard-dropped piece leaves behind it. */
+export interface Slam { x: number; w: number; from: number; to: number; color: number; age: number }
+export const SLAM_LIFE = 12;
 
 export interface EngineOpts {
   seed?: number;
@@ -209,7 +217,7 @@ const FLOOD_TO = 0.88; // ...and where it bottoms out
 const DROWNING = 0.78;
 const SETTLE_AFTER_END = 240; // frames of slumping paint after a run ends
 const LEVEL_STEP = 4000; // score for level 2; each level after costs more
-const CLEAR_ANIM = 32; // frames of glow before removal
+export const CLEAR_ANIM = 32; // frames of glow before removal
 // A chain is one landing setting off a cascade, not "clears that happened to
 // land near each other in time". Holding soft drop used to keep a combo alive
 // forever simply by clearing often, which made PAINTSTORM meaningless.
@@ -264,11 +272,22 @@ function mulberry32(seed: number) {
 export class Engine {
   grid = new Uint8Array(COLS * ROWS);
   clearing = new Uint8Array(COLS * ROWS); // countdown per cell during pop
+  /** Zones glowing towards their pop. The pop itself (sparks, word, sound,
+   *  haptic) lands on the frame the paint disappears, so they arrive together. */
+  private popping: { left: number; color: number; x: number; y: number; n: number; points: number; chain: number; bits: number[] }[] = [];
+  /** Frames left in a hit-stop: the world holds still for an instant on a big
+   *  pop or a bomb, the way a heavy blow lands. Never in calm motion. */
+  private holdFrames = 0;
+  private lastHold = -999;
   piece: Piece | null = null;
   next: Piece;
   held: Piece | null = null;
   holdUsed = false; // one hold per drop
   sparks: Spark[] = [];
+  rings: Ring[] = [];
+  slam: Slam | null = null;
+  /** Frames of white left on paint that was just hit (landed on or set down). */
+  flash = new Uint8Array(COLS * ROWS);
   frame = 0;
   score = 0;
   combo = 0;
@@ -412,12 +431,12 @@ export class Engine {
     this.next = { blocks: [[0, 0], [1, 0], [0, 1], [1, 1]], color: P.Bomb, x: 0, y: 0 };
   }
 
-  private say(kind: Shout["kind"], color: number, points: number, x: number, y: number) {
+  private say(kind: Shout["kind"], color: number, points: number, x: number, y: number, chain = this.combo) {
     // paint shaken loose by a bomb often pops at once: let the bomb have its moment
     if (kind === "chain" && this.shout?.kind === "blast" && this.shoutLeft > 40) return;
     this.shoutLeft = 110;
     this.shout = {
-      id: ++this.shouts, kind, chain: this.combo, color, points,
+      id: ++this.shouts, kind, chain, color, points,
       x: Math.max(0, Math.min(1, x / COLS)), y: Math.max(0, Math.min(1, y / ROWS)),
     };
   }
@@ -564,8 +583,14 @@ export class Engine {
     if (!p || this.ended) return;
     let dy = 0;
     while (!this.collides(p, 0, dy + 1)) dy++;
+    if (dy > B) {
+      const w = (Math.max(...p.blocks.map((b) => b[0])) + 1) * B;
+      this.slam = { x: p.x, w, from: p.y, to: p.y + dy, color: p.color, age: 0 };
+    }
     p.y += dy;
-    this.land();
+    // a long slam lands with a split-second of weight
+    if (dy > 120) this.hitStop(2);
+    this.land(dy);
   }
 
   private pieceCenter(p: Piece): [number, number] {
@@ -574,7 +599,9 @@ export class Engine {
     return [p.x + (w * B) / 2, p.y + (h * B) / 2];
   }
 
-  private land() {
+  /** dropped: how far a hard drop slammed it down, in cells (0 for a piece
+   *  that settled on its own), so a slam can land harder than a set-down. */
+  private land(dropped = 0) {
     const p = this.piece!;
     this.piece = null;
 
@@ -602,8 +629,9 @@ export class Engine {
       this.stamp(p, COLS - p.x - w);
       this.burstSparks(COLS - cx, Math.max(0, cy), p.color, 25);
     }
-    this.burstSparks(cx, Math.max(0, cy), p.color, 30);
-    this.onEvent("land");
+    this.flashPiece(p);
+    this.splash(p, 26 + Math.min(40, dropped / 4), Math.min(1, dropped / 160));
+    this.onEvent("land", dropped);
     this.spawn();
   }
 
@@ -702,8 +730,11 @@ export class Engine {
       }
     }
     this.burstSparks(cx, cy, P.Bomb, 160);
+    this.rings.push({ x: cx, y: cy, color: P.Bomb, age: 0, life: 34, size: 90 });
+    this.embers(cx, cy + 20, P.Bomb, this.opts.calm ? 10 : 30);
     this.score += 500 + gone;
     this.say("blast", P.Bomb, 500 + gone, cx, cy);
+    this.hitStop(7);
     this.onEvent("blast", gone);
     this.spawn();
   }
@@ -718,6 +749,58 @@ export class Engine {
       vy: -(1.4 + this.rnd() * 2.6) * k,
       life: 34 + this.rnd() * 34,
     });
+  }
+
+  /** The paint a piece just set down shows white for a few frames: the hit. */
+  private flashPiece(p: Piece) {
+    const frames = this.opts.calm ? 3 : 5;
+    for (const [bx, by] of p.blocks) {
+      for (let y = 0; y < B; y++) {
+        const gy = p.y + by * B + y;
+        if (gy < 0 || gy >= ROWS) continue;
+        for (let x = 0; x < B; x++) {
+          const gx = p.x + bx * B + x;
+          if (gx >= 0 && gx < COLS) this.flash[gy * COLS + gx] = frames;
+        }
+      }
+    }
+  }
+
+  /** Paint thrown out the way the blow went: from the piece's lower edge,
+   *  up and outward to both sides, further the harder it was slammed. */
+  private splash(p: Piece, n: number, force: number) {
+    if (this.sparks.length > 2200) return;
+    const calm = this.opts.calm;
+    const count = calm ? Math.ceil(n * 0.3) : n;
+    const feet = p.blocks.filter(([bx, by]) => !p.blocks.some(([u, v]) => u === bx && v === by + 1));
+    const left = p.x + Math.min(...feet.map(([bx]) => bx)) * B;
+    const right = p.x + (Math.max(...feet.map(([bx]) => bx)) + 1) * B;
+    const mid = (left + right) / 2;
+    for (let k = 0; k < count; k++) {
+      const [bx, by] = feet[k % feet.length];
+      const x = p.x + (bx + this.rnd()) * B;
+      const y = p.y + (by + 1) * B - 1;
+      const out = Math.sign(x - mid || this.rnd() - 0.5);
+      const v = (0.8 + this.rnd() * (1.4 + 1.6 * force)) * (calm ? 0.45 : 1);
+      this.sparks.push({
+        x, y, color: p.color,
+        vx: out * v * (0.6 + this.rnd() * 0.8),
+        vy: -(0.6 + this.rnd() * (1 + 1.6 * force)) * (calm ? 0.5 : 1),
+        life: (16 + this.rnd() * 20) * (calm ? 1.4 : 1),
+      });
+    }
+  }
+
+  /** After a pop: a few slow glowing motes that drift up and fade, so you
+   *  can still see where it happened, and how big it was. */
+  private embers(x: number, y: number, color: number, n: number) {
+    for (let k = 0; k < n && this.sparks.length < 2200; k++) {
+      this.sparks.push({
+        x: x + (this.rnd() - 0.5) * 30, y: y + (this.rnd() - 0.5) * 18, color,
+        vx: (this.rnd() - 0.5) * 0.3, vy: -(0.15 + this.rnd() * 0.35), g: -0.002,
+        life: 70 + this.rnd() * 60,
+      });
+    }
   }
 
   private burstSparks(cx: number, cy: number, color: number, n: number) {
@@ -756,6 +839,7 @@ export class Engine {
     const STEP = 1000 / 60;
     while (this.stepAcc >= STEP) {
       this.stepAcc -= STEP;
+      if (this.holdFrames > 0) { this.holdFrames--; continue; }
       this.tick();
     }
   }
@@ -791,6 +875,7 @@ export class Engine {
 
     this.stepPaint();
     this.stepClearing();
+    this.stepPopping();
     if (!this.ended && this.frame % 30 === 0) {
       if (!this.opts.noClears) {
         this.findZones();
@@ -833,10 +918,14 @@ export class Engine {
       const s = this.sparks[i];
       s.x += s.vx;
       s.y += s.vy;
-      s.vy += 0.08;
+      s.vy += s.g ?? 0.08;
       s.life--;
       if (s.life <= 0) this.sparks.splice(i, 1);
     }
+    for (const r of this.rings) r.age++;
+    if (this.rings.length) this.rings = this.rings.filter((r) => r.age < r.life);
+    if (this.slam && ++this.slam.age >= SLAM_LIFE) this.slam = null;
+    for (let i = 0; i < this.flash.length; i++) if (this.flash[i]) this.flash[i]--;
   }
 
   private checkTargets() {
@@ -1011,10 +1100,7 @@ export class Engine {
         }
       }
     }
-    if (removed > 200) {
-      // a zone just finished popping — celebrate
-      this.onEvent("clear", removed);
-    }
+    return removed;
   }
 
   /** How much connected colour it currently takes to pop, given how flooded
@@ -1084,8 +1170,45 @@ export class Engine {
     this.score += zone.length * this.combo;
     let sx = 0, sy = 0;
     for (const i of zone) { sx += i % COLS; sy += (i / COLS) | 0; }
-    this.say("chain", color, zone.length * this.combo, sx / zone.length, sy / zone.length);
-    this.burstSparks(zone[0] % COLS, (zone[0] / COLS) | 0, color, 140);
+    this.popping.push({
+      left: CLEAR_ANIM, color, x: sx / zone.length, y: sy / zone.length,
+      n: zone.length, points: zone.length * this.combo, chain: this.combo,
+      // a scatter of cells from all over the zone, to burst outward from
+      bits: Array.from({ length: Math.min(90, 30 + zone.length / 60) }, () => zone[(this.rnd() * zone.length) | 0]),
+    });
+  }
+
+  /** The moment a glowing zone lets go: it bursts from its middle, harder
+   *  the bigger it was, and its word, sound and haptic all land now. */
+  private stepPopping() {
+    for (const z of this.popping) {
+      if (--z.left > 0) continue;
+      if (this.ended) continue; // the run is over: no word or sound on the results screen
+      this.burstSparks(z.x, z.y, z.color, 40 + Math.min(80, z.n / 60));
+      // like a balloon: the whole patch bursts into drops of its own colour,
+      // each thrown away from the middle
+      const k = this.opts.calm ? 0.4 : 1;
+      for (const i of z.bits) {
+        if (this.sparks.length > 2200) break;
+        const x = i % COLS, y = (i / COLS) | 0;
+        const dx = x - z.x, dy = y - z.y, d = Math.hypot(dx, dy) || 1;
+        const v = (1 + this.rnd() * 1.8) * k;
+        this.sparks.push({ x, y, color: z.color, vx: (dx / d) * v, vy: (dy / d) * v - 1.2 * k, life: 22 + this.rnd() * 26 });
+      }
+      this.rings.push({ x: z.x, y: z.y, color: z.color, age: 0, life: 26, size: 22 + Math.min(40, z.n / 120) + z.chain * 6 });
+      this.embers(z.x, z.y, z.color, this.opts.calm ? 6 : 10 + Math.min(20, z.n / 300));
+      this.say("chain", z.color, z.points, z.x, z.y, z.chain);
+      if (z.chain >= 2) this.hitStop(z.chain >= 3 ? 6 : 4);
+      this.onEvent("clear", z.chain);
+    }
+    this.popping = this.popping.filter((z) => z.left > 0);
+  }
+
+  private hitStop(frames: number) {
+    // spaced out, so a cascade of pops doesn't stutter
+    if (this.opts.calm || this.frame - this.lastHold < 30) return;
+    this.holdFrames = frames;
+    this.lastHold = this.frame;
   }
 
   private tryFill(j: number, c0: number, seen: Uint8Array, stack: number[]) {

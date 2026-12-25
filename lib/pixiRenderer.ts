@@ -5,7 +5,7 @@
 // far more particles than canvas compositing could afford.
 // Returns null when WebGL is unavailable; the caller falls back to 2D.
 
-import { BOMB_REACH, COLS, ROWS, RGB, P, type Spark } from "./engine";
+import { BOMB_REACH, COLS, ROWS, RGB, P, SLAM_LIFE, type Ring, type Slam, type Spark } from "./engine";
 
 const VERT = `
 attribute vec2 aVertexPosition;
@@ -63,8 +63,12 @@ const hash = (...n: number[]) => {
   return ((h >>> 0) % 10000) / 10000;
 };
 
+/** Impact effects drawn over the paint: the streak behind a hard drop and
+ *  the rings that spread from pops and bombs. */
+export interface Impact { slam: Slam | null; rings: Ring[] }
+
 export interface PaintRenderer {
-  draw(t: number, sparks: Spark[], light: boolean, piece: PieceDraw | null): void;
+  draw(t: number, sparks: Spark[], light: boolean, piece: PieceDraw | null, fx?: Impact): void;
   destroy(): void;
 }
 
@@ -126,6 +130,37 @@ export async function createPixiRenderer(
     });
     const mesh = new PIXI.Mesh(geometry, shader);
     app.stage.addChild(mesh);
+
+    // impact layer under the piece: drop streaks and pop rings
+    const fxGfx = new PIXI.Graphics();
+    app.stage.addChild(fxGfx);
+    const drawFx = (fx: Impact | undefined, t: number) => {
+      fxGfx.clear();
+      if (!fx) return;
+      const s = fx.slam;
+      if (s) {
+        // A streak of the piece's paint down the path it fell, brightest
+        // where it hit, thinning and fading in a fifth of a second.
+        const k = s.age / SLAM_LIFE;
+        const hue = hexOf(s.color, t, 0);
+        const bands = 16;
+        for (let i = 0; i < bands; i++) {
+          const a = i / bands, b = (i + 1) / bands;
+          const y0 = s.from + (s.to - s.from) * a, y1 = s.from + (s.to - s.from) * b;
+          const inset = s.w * (0.18 + 0.3 * k) * (1 - b * 0.6);
+          fxGfx.beginFill(hue, 0.42 * b * b * (1 - k))
+            .drawRect((s.x + inset) * scale, y0 * scale, (s.w - inset * 2) * scale, (y1 - y0) * scale)
+            .endFill();
+        }
+      }
+      for (const r of fx.rings) {
+        const k = r.age / r.life;
+        const ease = 1 - (1 - k) * (1 - k);
+        fxGfx.lineStyle(Math.max(1, (1 - k) * 4 * scale), hexOf(r.color, t, 0), 0.55 * (1 - k))
+          .drawCircle(r.x * scale, r.y * scale, r.size * (0.25 + 0.75 * ease) * scale);
+      }
+      fxGfx.lineStyle(0);
+    };
 
     // crisp vector layer for the falling piece and its landing preview
     const pieceGfx = new PIXI.Graphics();
@@ -304,9 +339,10 @@ export async function createPixiRenderer(
     const pool: InstanceType<typeof PIXI.Sprite>[] = [];
 
     return {
-      draw(t: number, sparks: Spark[], light: boolean, piece: PieceDraw | null) {
+      draw(t: number, sparks: Spark[], light: boolean, piece: PieceDraw | null, fx?: Impact) {
         baseTexture.update();
         shader.uniforms.uT = t;
+        drawFx(fx, t);
         drawPiece(piece, t, light);
 
         while (pool.length < sparks.length) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GAME_NAME, IS_NATIVE, isIPad, pageHref } from "@/lib/brand";
-import { COLS, ROWS, B, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
+import { COLS, ROWS, B, CLEAR_ANIM, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
 import Paywall from "@/components/Paywall";
@@ -175,6 +175,7 @@ export default function PaintrisGame() {
   const store = useStore();
   const [paywall, setPaywall] = useState(false);
   const [restoreNote, setRestoreNote] = useState("");
+  const scoreKick = useRef({ score: 0, n: 0 });
   const locked = (kind: keyof typeof FREE, id: string) => !store.full && !FREE[kind].includes(id);
   // A refunded purchase shouldn't leave paid choices switched on.
   useEffect(() => {
@@ -327,12 +328,16 @@ export default function PaintrisGame() {
   const endGameRef = useRef(endGame);
   endGameRef.current = endGame;
 
-  // The bomb gives the board a short, soft shove. Not in calm motion.
-  const shake = () => {
+  // The board takes a blow in proportion to what hit it: a slammed piece
+  // nudges it down, a chain of pops jolts it, the bomb shoves it hard. Out
+  // fast, back past where it started, then settled. Not in calm motion.
+  const shake = (size: number, down = false) => {
     if (save.reducedMotion || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ys = down ? [0, 1, -0.35, 0.1, 0] : [0, 1, -0.85, 0.55, -0.3, 0];
+    const xs = down ? [0, 0, 0, 0, 0] : [0, -0.45, 0.6, -0.3, 0.15, 0];
     boardRef.current?.animate(
-      [0, 7, -6, 4, -3, 0].map((y, i) => ({ transform: `translate(${[0, -3, 4, -2, 1, 0][i]}px, ${y}px)` })),
-      { duration: 420, easing: "ease-out" });
+      ys.map((y, i) => ({ transform: `translate(${xs[i] * size}px, ${y * size}px)` })),
+      { duration: down ? 180 : 260 + size * 22, easing: "ease-out" });
   };
 
   const startGame = (setup: Setup) => {
@@ -340,11 +345,27 @@ export default function PaintrisGame() {
     sfxRef.current.ensure();
     setupRef.current = setup;
     const e = new Engine({ ...engineOpts(setup), calm: save.reducedMotion });
-    e.onEvent = (ev) => {
-      if (ev === "land") sfxRef.current.land();
-      if (ev === "boom") sfxRef.current.boom();
-      if (ev === "blast") { sfxRef.current.blast(); haptic("success"); shake(); }
-      if (ev === "clear") { sfxRef.current.clear(3 + e.combo); haptic("success"); }
+    e.onEvent = (ev, n) => {
+      // Impact in proportion: a set-down is quiet, a slam lands with weight,
+      // and pops grow from a tap to a jolt as the chain climbs.
+      if (ev === "land") {
+        const slam = Math.min(1, (n ?? 0) / 160);
+        if (slam > 0.15) {
+          // a whoosh as it falls, then the thud a beat later on impact
+          sfxRef.current.whoosh(slam);
+          setTimeout(() => sfxRef.current.land(0.55 + 0.45 * slam), 45);
+          haptic(slam > 0.6 ? "medium" : "light");
+          shake(1.5 + 2.5 * slam, true);
+        } else sfxRef.current.land(0.55);
+      }
+      if (ev === "boom") { sfxRef.current.boom(); haptic("medium"); shake(4); }
+      if (ev === "blast") { sfxRef.current.blast(); haptic("success"); shake(7); }
+      if (ev === "clear") {
+        const chain = n ?? 1;
+        sfxRef.current.clear(3 + chain);
+        haptic(chain >= 3 ? "success" : chain === 2 ? "medium" : "light");
+        if (chain >= 2) shake(chain >= 3 ? 3.5 : 2);
+      }
       if (ev === "level") sfxRef.current.level();
       if (ev === "win") { sfxRef.current.clear(8); endGameRef.current("win"); }
       if (ev === "over") endGameRef.current(setupRef.current.mode === "puzzle" ? "lose" : "full");
@@ -532,8 +553,15 @@ export default function PaintrisGame() {
           else if (c === P.Frozen && noise[i] > 1.06) n = 1.6;
           else if (c === P.Magnetic) n *= 1 + 0.12 * Math.sin(t * 0.2 + i * 0.3);
           else if (c === P.Mirror) n *= 1 + 0.15 * Math.sin(t * 0.25 + x * 0.5);
-          if (e!.clearing[i]) {
-            const p = Math.sin(t * 0.3 + i) * 0.5 + 0.5;
+          if (e!.flash[i]) {
+            // just hit: white for a few frames, fading back to its colour
+            const p = e!.flash[i] / 5;
+            r = r + (255 - r) * p; g = g + (255 - g) * p; b = b + (255 - b) * p;
+          } else if (e!.clearing[i]) {
+            // A popping zone winds up: it brightens steadily, shimmering,
+            // to white just before it bursts, so the burst reads as the hit.
+            const k = 1 - e!.clearing[i] / CLEAR_ANIM;
+            const p = Math.min(1, k * k * 0.95 + (0.05 + 0.25 * k) * (Math.sin(t * 0.3 + i) * 0.5 + 0.5));
             r = r + (255 - r) * p; g = g + (255 - g) * p; b = b + (255 - b) * p;
           }
           d[o] = Math.min(255, r * n);
@@ -615,7 +643,8 @@ export default function PaintrisGame() {
         const p = e?.piece;
         glossRef.current.draw(t * 0.05, e ? e.sparks : [], th.light,
           p ? { blocks: p.blocks, x: p.x, y: p.y, color: p.color, ghostDy: e!.ghostDy(), cell: B,
-              calm: !!e!.opts.calm || reducedMotion.matches } : null);
+              calm: !!e!.opts.calm || reducedMotion.matches } : null,
+          e && !e.opts.calm && !reducedMotion.matches ? { slam: e.slam, rings: e.rings } : e ? { slam: null, rings: e.rings } : undefined);
       } else if (ctx2dRef.current && img) {
         // 2D fallback has no mask shader — flatten alpha
         for (let o = 3; o < d.length; o += 4) d[o] = 255;
@@ -917,6 +946,14 @@ export default function PaintrisGame() {
   // and for VoiceOver alike (on the website the side panel stays usable
   // beside the menus, so only the pause menu shuts it).
   const behind = (playing && paused) || (IS_NATIVE && !playing);
+
+  // The score gives a little kick whenever a pop pays out, so the points
+  // visibly arrive. A new key replays the animation.
+  if (hud.score < scoreKick.current.score) scoreKick.current.score = hud.score;
+  else if (hud.score - scoreKick.current.score >= 250) {
+    scoreKick.current = { score: hud.score, n: scoreKick.current.n + 1 };
+  }
+  const kick = { key: scoreKick.current.n, "data-kick": scoreKick.current.n > 0 && !save.reducedMotion ? "" : undefined };
 
   return (
     <div
@@ -1328,7 +1365,7 @@ export default function PaintrisGame() {
           <div className="hud">
             <div className="stat hud-score">
               <label>{MODE_LABEL[setup.mode]}</label>
-              <div className="val">{hud.score.toLocaleString()}</div>
+              <div className="val" {...kick}>{hud.score.toLocaleString()}</div>
             </div>
             <div className="slot" aria-label="Next piece">
               <label>Next</label>
@@ -1344,7 +1381,7 @@ export default function PaintrisGame() {
         ) : (<>
         <div className="stat">
           <label>{playing || screen === "over" ? MODE_LABEL[setup.mode] : "Score"}</label>
-          <div className="val">{hud.score.toLocaleString()}</div>
+          <div className="val" {...kick}>{hud.score.toLocaleString()}</div>
         </div>
         <div className="previews">
           <div className="stat">

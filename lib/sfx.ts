@@ -320,6 +320,33 @@ export class Sfx {
   }
 
   /** Filtered noise burst — the wet splat of the studio pack. */
+  /** The rush of air as a piece is slammed down: soft noise swept from
+   *  bright to dull, swelling in and out over a tenth of a second. Kept well
+   *  under the landing that follows it. */
+  whoosh(force = 1) {
+    const ctx = this.ctx;
+    if (this.muted || !ctx || !this.master) return;
+    const dur = 0.11;
+    const t = ctx.currentTime;
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 0.9;
+    f.frequency.setValueAtTime(this.pack === "zen" ? 2400 : 3200, t);
+    f.frequency.exponentialRampToValueAtTime(500, t + dur);
+    const g = ctx.createGain();
+    const peak = (this.pack === "zen" ? 0.05 : 0.08) * force;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t);
+  }
+
   private noise(dur: number, freq: number, gain: number) {
     const ctx = this.ctx;
     if (!ctx || !this.master) return;
@@ -386,15 +413,17 @@ export class Sfx {
     o.stop(t + 0.36);
   }
 
-  land() {
+  /** force: 0.55 for a piece that settles by itself, up to 1 for a slam. A
+   *  slam also sounds lower, so it feels heavier, not just louder. */
+  land(force = 1) {
     if (this.muted || !this.ctx) return;
     if (this.pack === "zen") {
       // one soft chime, randomly placed in the scale
-      this.chimeNote(this.note((Math.random() * PENTATONIC.length) | 0), 0, 0.16, 2.8);
+      this.chimeNote(this.note((Math.random() * PENTATONIC.length) | 0), 0, 0.16 * force, 2.8);
     } else if (this.pack === "drips") {
-      this.drip(210 + Math.random() * 190, 0, 0.18);
+      this.drip((210 + Math.random() * 190) * (1.25 - 0.35 * force), 0, 0.18 * force);
     } else {
-      this.noise(0.15, 900, 0.25);
+      this.noise(0.15 + 0.05 * force, 1100 - 400 * force, 0.25 * force);
     }
   }
 
