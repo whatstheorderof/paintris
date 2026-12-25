@@ -288,6 +288,7 @@ export class Engine {
   slam: Slam | null = null;
   /** Frames of white left on paint that was just hit (landed on or set down). */
   flash = new Uint8Array(COLS * ROWS);
+  private flashLeft = 0; // frames until every flash has faded, so idle frames skip the sweep
   frame = 0;
   score = 0;
   combo = 0;
@@ -767,6 +768,7 @@ export class Engine {
           this.flash[i] = frames;
       }
     }
+    this.flashLeft = Math.max(this.flashLeft, frames);
   }
 
   /** The paint a piece just set down shows white for a few frames: the hit. */
@@ -779,6 +781,7 @@ export class Engine {
         for (let x = 0; x < B; x++) {
           const gx = p.x + bx * B + x;
           if (gx >= 0 && gx < COLS) this.flash[gy * COLS + gx] = frames;
+          this.flashLeft = Math.max(this.flashLeft, frames);
         }
       }
     }
@@ -943,7 +946,10 @@ export class Engine {
     for (const r of this.rings) r.age++;
     if (this.rings.length) this.rings = this.rings.filter((r) => r.age < r.life);
     if (this.slam && ++this.slam.age >= SLAM_LIFE) this.slam = null;
-    for (let i = 0; i < this.flash.length; i++) if (this.flash[i]) this.flash[i]--;
+    if (this.flashLeft > 0) {
+      this.flashLeft--;
+      for (let i = 0; i < this.flash.length; i++) if (this.flash[i]) this.flash[i]--;
+    }
   }
 
   private checkTargets() {

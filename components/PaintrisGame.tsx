@@ -260,6 +260,7 @@ export default function PaintrisGame() {
   // Takes an updater so rapid clicks compose instead of overwriting each
   // other with a stale snapshot; the effect above writes it to storage.
   const updateSave = (fn: (prev: SaveData) => SaveData) => setSave(fn);
+  const coachLands = useRef(0);
 
   // Each mode keeps its own high score; dailies are per-day and each puzzle
   // tracks separately, since they're distinct challenges.
@@ -348,6 +349,10 @@ export default function PaintrisGame() {
     e.onEvent = (ev, n) => {
       // Impact in proportion: a set-down is quiet, a slam lands with weight,
       // and pops grow from a tap to a jolt as the chain climbs.
+      if (ev === "land" || ev === "blast" || ev === "boom") {
+        // the first-game hints go once a few pieces have been set down
+        if (++coachLands.current === 3) updateSave((prev) => (prev.coached ? prev : { ...prev, coached: true }));
+      }
       if (ev === "land") {
         const slam = Math.min(1, (n ?? 0) / 160);
         if (slam > 0.15) {
@@ -973,6 +978,12 @@ export default function PaintrisGame() {
         {/* CSS drives the display size; the canvas backing store is far
             larger so the board stays sharp as it scales up */}
         <canvas ref={canvasRef} style={{ aspectRatio: `${COLS} / ${ROWS}` }} />
+
+        {/* A brand-new player's first game: the gestures, quietly, on the
+            board itself, until three pieces are down. Many skip the intro. */}
+        {IS_NATIVE && playing && !paused && !save.coached && Object.keys(save.scores).length === 0 && (
+          <div className="coach" aria-hidden>{controlsList}</div>
+        )}
 
         {playing && paused && (
           <div className="overlay paused-overlay" style={{ background: theme.overlay }}>

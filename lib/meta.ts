@@ -155,6 +155,7 @@ export interface SaveData {
   touchButtons: boolean; // on-screen buttons as well as gestures
   haptics: boolean;
   onboarded: boolean; // has been through the first-launch screens
+  coached?: boolean; // has seen the gesture hints on the board in a first game
 }
 
 /** Modes shown on the high score board, in order. */
