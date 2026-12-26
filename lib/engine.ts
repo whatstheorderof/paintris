@@ -1047,6 +1047,11 @@ export class Engine {
           }
           continue;
         }
+        // Buried in its own colour on every side it touches, a cell can't
+        // slide, creep, be absorbed or blend, so skip it. Most of a settled
+        // board is like this, and it was most of the time spent per frame.
+        if (x > 0 && x < COLS - 1 && y > 0 && g[below] === c && g[below - 1] === c && g[below + 1] === c &&
+            g[i - 1] === c && g[i + 1] === c && g[i - COLS] === c) continue;
         if (this.rnd() < STICK[c]) continue;
 
         // Slide down slopes when the diagonal is clear. Requiring the cell

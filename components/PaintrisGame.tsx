@@ -105,6 +105,8 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
   );
 }
 
+const osCalm = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export default function PaintrisGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nextRef = useRef<HTMLCanvasElement>(null);
@@ -232,7 +234,14 @@ export default function PaintrisGame() {
       sfxRef.current.suspend();
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") leave();
+      if (document.visibilityState === "hidden") {
+        leave();
+        // Menus play the background track too, and it shouldn't carry on
+        // in another tab or app. A paused run stays silent until Resume.
+        sfxRef.current.suspend();
+      } else if (screenRef.current !== "play") {
+        sfxRef.current.resume();
+      }
     };
     // Only a genuine loss of focus counts — a stray blur while the window is
     // still focused shouldn't interrupt a run.
@@ -333,7 +342,7 @@ export default function PaintrisGame() {
   // nudges it down, a chain of pops jolts it, the bomb shoves it hard. Out
   // fast, back past where it started, then settled. Not in calm motion.
   const shake = (size: number, down = false) => {
-    if (save.reducedMotion || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (save.reducedMotion || osCalm()) return;
     const ys = down ? [0, 1, -0.35, 0.1, 0] : [0, 1, -0.85, 0.55, -0.3, 0];
     const xs = down ? [0, 0, 0, 0, 0] : [0, -0.45, 0.6, -0.3, 0.15, 0];
     boardRef.current?.animate(
@@ -345,7 +354,9 @@ export default function PaintrisGame() {
     if (locked("modes", setup.mode)) return setPaywall(true);
     sfxRef.current.ensure();
     setupRef.current = setup;
-    const e = new Engine({ ...engineOpts(setup), calm: save.reducedMotion });
+    // the phone's own Reduce Motion counts as Calm motion: no freezes, softer
+    // flashes, fewer sparks
+    const e = new Engine({ ...engineOpts(setup), calm: save.reducedMotion || osCalm() });
     e.onEvent = (ev, n) => {
       // Impact in proportion: a set-down is quiet, a slam lands with weight,
       // and pops grow from a tap to a jolt as the chain climbs.
@@ -1037,7 +1048,7 @@ export default function PaintrisGame() {
           <div className="flooding">The paint is running, so patches pop sooner</div>
         )}
 
-        {playing && !paused && hud.shout && <Shout key={hud.shout.id} said={hud.shout} calm={save.reducedMotion} />}
+        {playing && !paused && hud.shout && <Shout key={hud.shout.id} said={hud.shout} calm={save.reducedMotion || osCalm()} />}
 
         {paywall && <Paywall store={store} background={theme.page} onClose={() => setPaywall(false)} />}
 
