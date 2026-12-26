@@ -75,7 +75,7 @@ export const RGB: Record<number, [number, number, number]> = {
   [P.Yellow]: [247, 201, 72],
   [P.Green]: [62, 201, 110],
   [P.Black]: [44, 44, 56],
-  [P.Purple]: [155, 79, 214],
+  [P.Purple]: [118, 38, 150], // deep plum: tells apart from blue with red-green colour blindness
   [P.Orange]: [247, 127, 58],
   [P.White]: [230, 231, 240],
   [P.Rainbow]: [255, 255, 255], // rendered as animated hue cycle

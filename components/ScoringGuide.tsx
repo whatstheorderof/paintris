@@ -5,7 +5,7 @@ import { CHAIN_NAME, shoutColors } from "@/components/Shout";
 
 const RED = "#e5344a", BLUE = "#2f7fe8", YELLOW = "#f7c948";
 const MIXES: [string, string, string, string][] = [
-  [RED, BLUE, "#9b4fd6", "purple"],
+  [RED, BLUE, "#762696", "purple"],
   [BLUE, YELLOW, "#3ec96e", "green"],
   [RED, YELLOW, "#f77f3a", "orange"],
 ];
