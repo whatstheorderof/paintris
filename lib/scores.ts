@@ -1,10 +1,13 @@
 // Score tables. Everything lives on this device today, but entries are kept
 // the way an online leaderboard would want them: see docs/leaderboard.md.
 
+import type { Difficulty } from "./engine";
+
 export interface ScoreEntry {
   name: string;
   score: number;
   at: number; // epoch ms; 0 for scores from before times were kept
+  difficulty?: Difficulty; // missing means Normal, or a mode without a choice
 }
 
 export type Scores = Record<string, ScoreEntry[]>;

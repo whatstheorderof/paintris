@@ -160,8 +160,28 @@ export interface Ring { x: number; y: number; color: number; age: number; life: 
 export interface Slam { x: number; w: number; from: number; to: number; color: number; age: number }
 export const SLAM_LIFE = 12;
 
+export type Difficulty = "easy" | "normal" | "hard";
+
+/** The one source for what each difficulty changes. Normal is the tuning
+ *  everything else in this file was measured at. */
+export const DIFFICULTY: Record<Difficulty, {
+  name: string;
+  speed: number; // multiplier on how fast pieces fall
+  pop: number; // blocks of one colour that must join to pop
+  bombRest: number; // multiplier on how long a paint bomb takes to earn
+  points: number; // multiplier on every point
+}> = {
+  easy: { name: "Easy", speed: 0.75, pop: 6, bombRest: 0.75, points: 0.5 },
+  normal: { name: "Normal", speed: 1, pop: 8, bombRest: 1, points: 1 },
+  hard: { name: "Hard", speed: 1.4, pop: 10, bombRest: 1.5, points: 2 },
+};
+
 export interface EngineOpts {
   seed?: number;
+  difficulty?: Difficulty;
+  /** Ask for one colour at a time; popping it pays REQUEST_PAYS times over.
+   *  Gives Zen something to aim for without any way to lose. */
+  requests?: boolean;
   zen?: boolean; // canvas never fills
   baseSpeed?: number; // piece gravity, cells per frame
   ramp?: boolean; // speed up as pieces are used
@@ -190,7 +210,8 @@ export interface Shout {
   kind: "chain" | "blast";
   chain: number;
   color: number; // the paint that popped
-  points: number;
+  points: number; // 0 when nobody was playing
+  request?: boolean; // it was the colour asked for
   x: number; // where, as a share of the board
   y: number;
 }
@@ -203,8 +224,16 @@ export type EngineEvent = "land" | "clear" | "boom" | "blast" | "over" | "win" |
 // "how many blocks of one colour must connect", which is what a player feels.
 /** Cells in one block of paint; a point each. */
 export const BLOCK = B * B;
-export const POP_BLOCKS = 8;
-const CLEAR_SIZE = BLOCK * POP_BLOCKS; // ~8 blocks of connected colour
+/** Popping the colour that was asked for multiplies its points by this. */
+export const REQUEST_PAYS = 3;
+const REQUEST_COLORS = [P.Red, P.Blue, P.Yellow, P.Green, P.Purple, P.Orange];
+// Pieces that land by themselves pile up in the middle and pop on their own,
+// so a game nobody was playing used to earn about 26,000 points a minute.
+// Letting the odd piece fall untouched is fine; this many in a row is not play.
+export const IDLE_PIECES = 3;
+// A bomb is a rescue, so it pays a flat amount. Paying for the paint it
+// removed made letting the board fill up worth as much as playing well.
+const BOMB_POINTS = 500;
 // A crowded canvas fragments into a dozen colours, and the biggest zone
 // stalls just under the bar — nothing can ever pop and the board deadlocks.
 // So thick paint runs: the fuller it gets, the less it takes to make it go.
@@ -274,7 +303,7 @@ export class Engine {
   clearing = new Uint8Array(COLS * ROWS); // countdown per cell during pop
   /** Zones glowing towards their pop. The pop itself (sparks, word, sound,
    *  haptic) lands on the frame the paint disappears, so they arrive together. */
-  private popping: { left: number; color: number; x: number; y: number; n: number; points: number; chain: number; bits: number[] }[] = [];
+  private popping: { left: number; color: number; x: number; y: number; n: number; points: number; chain: number; request: boolean; bits: number[] }[] = [];
   /** Frames left in a hit-stop: the world holds still for an instant on a big
    *  pop or a bomb, the way a heavy blow lands. Never in calm motion. */
   private holdFrames = 0;
@@ -299,6 +328,12 @@ export class Engine {
   gameOver = false;
   won = false;
   softDrop = false;
+  private wasSoft = false;
+  private everSteered = false;
+  private steered = false; // the current piece has had some input
+  private untouched = 0; // pieces in a row that landed with none
+  request = 0; // colour asked for right now, 0 for none
+  requestsDone = 0;
   moveDir = 0; // -1 | 0 | 1, held horizontal movement
   private heldDir = 0;
   private dasFrames = 0;
@@ -322,11 +357,13 @@ export class Engine {
   readonly opts: EngineOpts;
   private mixRate = 0.005;
   private stir = false;
+  private readonly tuning: (typeof DIFFICULTY)[Difficulty];
   private fallAcc = 0;
   private settleTimer = -1; // countdown after the piece budget runs out
 
   constructor(opts: EngineOpts = {}) {
     this.opts = opts;
+    this.tuning = DIFFICULTY[opts.difficulty ?? "normal"];
     this.rnd = mulberry32(opts.seed ?? (Math.random() * 2 ** 32) | 0);
     // Stirring is on by default. Without it, blending only ever happens along
     // the seam between two colours and the new colour then separates them, so
@@ -335,6 +372,7 @@ export class Engine {
     this.mixRate = 0.005 * (opts.mixBoost ?? 0.6);
     this.stir = opts.stir ?? true;
     this.next = this.makePiece();
+    if (opts.requests) this.askNext();
     if (opts.targets) {
       this.progress = opts.targets.map((t) => ({ color: t.color, pct: 0, target: t.pct }));
     }
@@ -349,6 +387,30 @@ export class Engine {
 
   get ended(): boolean {
     return this.gameOver || this.won;
+  }
+
+  /** Nobody has touched the last few pieces, so nothing is scoring. */
+  get idle(): boolean {
+    return this.untouched >= IDLE_PIECES;
+  }
+
+  private steer() {
+    this.everSteered = true;
+    this.steered = true;
+    this.untouched = 0;
+  }
+
+  /** Every point in the game goes through here. Returns what was paid. */
+  private award(points: number): number {
+    if (!this.everSteered || this.idle) return 0;
+    const paid = Math.round(points * this.tuning.points);
+    this.score += paid;
+    return paid;
+  }
+
+  private askNext() {
+    const pool = REQUEST_COLORS.filter((c) => c !== this.request);
+    this.request = pool[(this.rnd() * pool.length) | 0];
   }
 
   private makePiece(): Piece {
@@ -397,6 +459,7 @@ export class Engine {
       return;
     }
     this.piecesUsed++;
+    this.steered = false;
     this.holdUsed = false;
     this.offerBomb(true); // quick droppers can top out between the regular checks
     this.piece = this.next;
@@ -427,17 +490,18 @@ export class Engine {
     };
     const tower = wide(BOMB_TOWER_LINE) >= BOMB_TOWER_COLS;
     if (!tower && (onlyTowers || wide(BOMB_LINE) < BOMB_COLS)) return;
-    this.bombFrom = this.piecesUsed + (this.opts.zen ? BOMB_REST : BOMB_REST_FIRST + BOMB_REST_GROWS * this.bombs);
+    this.bombFrom = this.piecesUsed + 
+      Math.round((this.opts.zen ? BOMB_REST : BOMB_REST_FIRST + BOMB_REST_GROWS * this.bombs) * this.tuning.bombRest);
     this.bombs++;
     this.next = { blocks: [[0, 0], [1, 0], [0, 1], [1, 1]], color: P.Bomb, x: 0, y: 0 };
   }
 
-  private say(kind: Shout["kind"], color: number, points: number, x: number, y: number, chain = this.combo) {
+  private say(kind: Shout["kind"], color: number, points: number, x: number, y: number, chain = this.combo, request = false) {
     // paint shaken loose by a bomb often pops at once: let the bomb have its moment
     if (kind === "chain" && this.shout?.kind === "blast" && this.shoutLeft > 40) return;
     this.shoutLeft = 110;
     this.shout = {
-      id: ++this.shouts, kind, chain, color, points,
+      id: ++this.shouts, kind, chain, color, points, request,
       x: Math.max(0, Math.min(1, x / COLS)), y: Math.max(0, Math.min(1, y / ROWS)),
     };
   }
@@ -445,6 +509,7 @@ export class Engine {
   // stash the current piece; bring out the held one (or the next)
   hold() {
     if (!this.piece || this.ended || this.holdUsed) return;
+    this.steer();
     const cur = this.piece;
     if (this.held) {
       this.piece = this.held;
@@ -478,7 +543,7 @@ export class Engine {
     // forty pieces, and it takes well over a hundred to reach the cap.
     if (this.opts.ramp) s += Math.min(FALL_BASE * 0.9, this.piecesUsed * FALL_BASE * 0.006);
     if (this.opts.levels) s += Math.min(FALL_BASE * 1.6, (this.level - 1) * FALL_BASE * 0.11);
-    return s;
+    return s * this.tuning.speed;
   }
 
   /** Stop play without the "you topped out" framing — used when the player
@@ -512,7 +577,9 @@ export class Engine {
     this.moveDir = dir;
     this.heldDir = dir;
     this.dasFrames = DAS_DELAY;
-    if (!this.ended) this.stepSideways(dir);
+    if (this.ended) return;
+    this.steer();
+    this.stepSideways(dir);
   }
 
   release(dir: -1 | 1) {
@@ -525,7 +592,9 @@ export class Engine {
   /** One step sideways for a finger dragging the piece. False when a wall or
    *  paint is in the way, so the drag can re-anchor instead of building up. */
   slide(dir: -1 | 1): boolean {
-    return !this.ended && this.stepSideways(dir);
+    if (this.ended) return false;
+    this.steer();
+    return this.stepSideways(dir);
   }
 
   /** Pull the piece down by up to this many cells, following a finger. It
@@ -533,6 +602,7 @@ export class Engine {
   pull(cells: number) {
     const p = this.piece;
     if (!p || this.ended) return;
+    this.steer();
     for (let k = 0; k < cells && !this.collides(p, 0, 1); k++) p.y++;
   }
 
@@ -562,6 +632,7 @@ export class Engine {
   rotate() {
     const p = this.piece;
     if (!p || this.ended) return;
+    this.steer();
     const rotated = p.blocks.map(([x, y]) => [y, -x] as [number, number]);
     const minX = Math.min(...rotated.map((b) => b[0]));
     const minY = Math.min(...rotated.map((b) => b[1]));
@@ -582,6 +653,7 @@ export class Engine {
   hardDrop() {
     const p = this.piece;
     if (!p || this.ended) return;
+    this.steer();
     let dy = 0;
     while (!this.collides(p, 0, dy + 1)) dy++;
     if (dy > B) {
@@ -605,6 +677,7 @@ export class Engine {
   private land(dropped = 0) {
     const p = this.piece!;
     this.piece = null;
+    if (!this.steered) this.untouched++;
 
     // A chain belongs to exactly one landing, so a combo always means "this
     // drop set off that much". Keeping the chain alive while clears merely
@@ -709,7 +782,7 @@ export class Engine {
     this.rings.push({ x: cx, y: Math.max(0, cy), color: P.Explosive, age: 0, life: 28, size: BOOM_RADIUS * 1.6 });
     this.embers(cx, cy, P.Explosive, this.opts.calm ? 6 : 16);
     this.hitStop(4);
-    this.score += 150;
+    this.award(150);
     this.onEvent("boom");
     this.spawn();
   }
@@ -738,8 +811,7 @@ export class Engine {
     this.flashRim(Math.floor(cx - BOMB_REACH - 4), Math.ceil(cx + BOMB_REACH + 4), Math.floor(cy - BOMB_REACH - 4));
     this.rings.push({ x: cx, y: cy, color: P.Bomb, age: 0, life: 34, size: 90 });
     this.embers(cx, cy + 20, P.Bomb, this.opts.calm ? 10 : 30);
-    this.score += 500 + gone;
-    this.say("blast", P.Bomb, 500 + gone, cx, cy);
+    this.say("blast", P.Bomb, this.award(BOMB_POINTS), cx, cy);
     this.hitStop(7);
     this.onEvent("blast", gone);
     this.spawn();
@@ -870,6 +942,10 @@ export class Engine {
   private tick() {
     this.frame++;
 
+    // Pressing soft drop counts as play. A key left held down does not.
+    if (this.softDrop && !this.wasSoft && this.piece) this.steer();
+    this.wasSoft = this.softDrop;
+
     if (!this.ended && this.piece) {
       // press() already made the first step; this is the auto-repeat
       if (this.moveDir !== 0 && --this.dasFrames <= 0) {
@@ -976,7 +1052,7 @@ export class Engine {
       // finish itself scores — and the fewer pieces it took, the better.
       if (this.opts.budget != null) {
         const spare = Math.max(0, this.opts.budget - this.piecesUsed);
-        this.score += 2000 + spare * 400;
+        if (this.everSteered) this.score += 2000 + spare * 400;
       }
       this.onEvent("win");
     }
@@ -1140,7 +1216,8 @@ export class Engine {
     this.fill = filled / this.grid.length;
     const t = Math.max(0, Math.min(1, (this.fill - FLOOD_FROM) / (FLOOD_TO - FLOOD_FROM)));
     this.flooding = t > 0.5;
-    return CLEAR_SIZE + (CLEAR_SIZE_FLOODED - CLEAR_SIZE) * t;
+    const full = BLOCK * this.tuning.pop;
+    return full + (CLEAR_SIZE_FLOODED - full) * t;
   }
 
   // Flood-fill connected same-colour zones (rainbow is a wildcard) and mark
@@ -1196,12 +1273,18 @@ export class Engine {
     this.comboTimer = COMBO_WINDOW;
     this.lastClearSize = zone.length;
 
-    this.score += zone.length * this.combo;
+    const asked = color === this.request;
+    const points = this.award(zone.length * this.combo * (asked ? REQUEST_PAYS : 1));
+    const request = asked && points > 0; // a request waits for someone to be playing
+    if (request) {
+      this.requestsDone++;
+      this.askNext();
+    }
     let sx = 0, sy = 0;
     for (const i of zone) { sx += i % COLS; sy += (i / COLS) | 0; }
     this.popping.push({
       left: CLEAR_ANIM, color, x: sx / zone.length, y: sy / zone.length,
-      n: zone.length, points: zone.length * this.combo, chain: this.combo,
+      n: zone.length, points, chain: this.combo, request,
       // a scatter of cells from all over the zone, to burst outward from
       bits: Array.from({ length: Math.min(90, 30 + zone.length / 60) }, () => zone[(this.rnd() * zone.length) | 0]),
     });
@@ -1226,7 +1309,7 @@ export class Engine {
       }
       this.rings.push({ x: z.x, y: z.y, color: z.color, age: 0, life: 26, size: 22 + Math.min(40, z.n / 120) + z.chain * 6 });
       this.embers(z.x, z.y, z.color, this.opts.calm ? 6 : 10 + Math.min(20, z.n / 300));
-      this.say("chain", z.color, z.points, z.x, z.y, z.chain);
+      this.say("chain", z.color, z.points, z.x, z.y, z.chain, z.request);
       if (z.chain >= 2) this.hitStop(z.chain >= 3 ? 6 : 4);
       this.onEvent("clear", z.chain);
     }

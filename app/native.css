@@ -246,6 +246,10 @@ html.native .touch {
 }
 html.native .ctl { height: 54px; font-size: 24px; border: 0; background: var(--wash-strong); font-weight: 600; }
 
+html.native .request-stat { padding: 0 6px; font-size: 15px; }
+html.native .difficulty { max-width: 460px; }
+html.native .difficulty .periods button { min-height: 44px; }
+
 /* ---- first launch ---- */
 
 html.native .home.loading > * { visibility: hidden; }
@@ -511,10 +515,13 @@ html.native .settings-links a { color: inherit; opacity: 0.7; text-underline-off
   html.native button.slot { grid-area: 2 / 1; justify-self: end; }
   html.native div.slot { grid-area: 2 / 3; }
 
-  html.native :is(.level-stat, .pieces-stat, .targets) { justify-self: end; width: min(100%, 150px); }
-  html.native :is(.level-stat, .pieces-stat) { grid-area: 3 / 1; }
+  html.native :is(.level-stat, .pieces-stat, .targets, .request-stat) { justify-self: end; width: min(100%, 150px); }
+  html.native :is(.level-stat, .pieces-stat, .request-stat) { grid-area: 3 / 1; }
   html.native .targets { grid-area: 4 / 1; gap: 12px; }
   html.native :is(.level-stat, .pieces-stat, .target) label { font-size: 15px; }
+  html.native .request-stat span { flex: 1; }
+  html.native .request-stat em { flex: 1 0 100%; margin-left: 24px; }
+  html.native .difficulty small { font-size: 16px; }
   html.native .bar { height: 8px; border-radius: 4px; }
 
   /* the optional buttons go to the bottom corners, under each thumb */

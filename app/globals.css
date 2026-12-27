@@ -620,6 +620,22 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .g-bomb b { width: 24%; height: 50px; background: linear-gradient(#ff9a2e55, #ff9a2e11); position: relative; }
 .g-bomb b::before { content: ""; position: absolute; left: 50%; top: -10px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffc84a 38%, #ff5a36 42%); }
 
+.g-ask { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 24px; }
+.g-ask i { width: 38px; height: 38px; border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%; background: #3ec96e; }
+.g-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.g-levels div { display: flex; flex-direction: column; gap: 2px; padding: 8px 2px; border-radius: 10px; }
+.g-levels .on { background: var(--wash-strong); }
+.g-levels b { font-size: 14px; }
+.g-levels small { font-size: 11px; opacity: 0.85; }
+.guide .g-only { margin-top: 0; }
+
+/* ---- the colour Zen is asking for ---- */
+
+.request-stat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; line-height: 1.2; }
+.request-stat i { width: 16px; height: 16px; border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%; flex: none; box-shadow: 0 0 0 1px var(--line); }
+.request-stat em { font-style: normal; opacity: 0.75; margin-left: auto; font-variant-numeric: tabular-nums; }
+.idle-note { animation: none; }
+
 /* ---- pause menu ---- */
 
 .pause-main { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
@@ -662,6 +678,9 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .periods { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 460px; padding: 3px; border-radius: 14px; background: var(--wash-strong); flex-shrink: 0; }
 .periods button { font: inherit; font-size: 14px; font-weight: 600; color: inherit; cursor: pointer; background: none; border: 0; border-radius: 11px; min-height: 40px; }
 .periods .on { background: var(--ink); color: var(--page); }
+.difficulty { width: 100%; max-width: 336px; display: flex; flex-direction: column; align-items: center; gap: 5px; flex-shrink: 0; }
+.difficulty .periods { grid-template-columns: repeat(3, 1fr); }
+.difficulty small { font-size: 12px; opacity: 0.75; }
 .score-modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 460px; }
 .score-modes button {
   font: inherit; font-size: 14px; font-weight: 600; color: inherit; cursor: pointer;
@@ -681,6 +700,7 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .ranks li::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--w); background: var(--dot); opacity: 0.28; border-radius: 0 16px 16px 0; }
 .ranks .rank { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%; background: var(--wash-strong); font-size: 15px; }
 .ranks .who { letter-spacing: 2px; text-align: left; }
+.ranks .who small { letter-spacing: 0; font-size: 12px; font-weight: 600; opacity: 0.75; margin-left: 8px; }
 .ranks .pts { font-variant-numeric: tabular-nums; }
 .ranks li:first-child { min-height: 78px; font-size: 25px; font-weight: 800; }
 .ranks li:first-child .rank { background: #ffd24a; color: #17110c; }
@@ -990,7 +1010,8 @@ kbd {
      keeps the HUD to one row even on a 320px-wide screen */
   .end-only-wide, .sound-btn { display: none; }
   .level-stat, .pieces-stat, .targets { order: 3; }
-  .level-stat { flex: 1 1 100%; }
+  .request-stat { order: 3; }
+  .level-stat, .request-stat { flex: 1 1 100%; }
   .pieces-stat { flex: 0 0 auto; }
   .targets { flex: 1 1 0; flex-direction: row; gap: 10px; align-self: center; }
   /* on a phone the pause menu takes the whole screen, not just the board */

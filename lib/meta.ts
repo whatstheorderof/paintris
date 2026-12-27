@@ -1,6 +1,6 @@
 // Themes, puzzle levels, and persistent progression (localStorage).
 
-import { P } from "./engine";
+import { P, DIFFICULTY, type Difficulty } from "./engine";
 import type { PackId, AmbienceId } from "./sfx";
 import type { ScoreEntry } from "./scores";
 
@@ -148,6 +148,7 @@ export interface SaveData {
   /** Runs worth keeping per mode key, highest first (see lib/scores.ts). */
   scores: Record<string, ScoreEntry[]>;
   initials: string; // last ones entered, offered again next time
+  difficulty: Difficulty; // for the modes that offer a choice
   puzzlesDone: number[];
   sound: boolean; // kept so older saves still round-trip
   soundPack: PackId;
@@ -180,6 +181,7 @@ export function defaultSave(): SaveData {
     best: {},
     scores: {},
     initials: "AAA",
+    difficulty: "normal",
     puzzlesDone: [],
     sound: true,
     // Default to the calm pairing — that's the mood the game is going for.
@@ -200,6 +202,7 @@ export function loadSave(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (!raw) return base;
     const save: SaveData = { ...base, ...JSON.parse(raw) };
+    if (!(save.difficulty in DIFFICULTY)) save.difficulty = "normal";
     // saves from before sound packs only had an on/off flag
     // Saves predating packs only had an on/off flag; carry that intent over.
     if (!save.soundPack) save.soundPack = save.sound === false ? "off" : "zen";

@@ -78,13 +78,21 @@ bridge holes. Black is dense and makes a good blocker. Yellow is light.
 - **Classic** — endless, speeds up as you go
 - **Levels** — climb numbered levels by hitting score targets, each one
   pouring a little faster
-- **Zen** — no losing, slower pour, just paint
+- **Zen** — no losing, slower pour. It asks for one colour at a time, and
+  popping that colour pays three times over
 - **Rush** — everything falls more than twice as fast
 - **Daily** — everyone gets the same piece sequence for the day
 - **Puzzle** — hit colour coverage targets on a fixed piece budget. Each
   puzzle hands you a restricted palette and nothing pops, so the canvas keeps
   everything you put on it: interleave the colours to blend what you need, and
   score higher the fewer pieces you spend
+
+Classic, Levels, Zen and Rush can be played on **Easy**, **Normal** or **Hard**.
+Harder pours faster, needs a bigger patch to pop and pays more. The numbers
+live in `DIFFICULTY` in `lib/engine.ts`. All difficulties share a mode's board.
+
+Points need a player: once three pieces in a row land untouched, nothing scores
+until you move one.
 
 Beat a mode's top five and you get to punch in three initials, arcade style.
 Every mode keeps its own board — dailies reset each day and each puzzle tracks

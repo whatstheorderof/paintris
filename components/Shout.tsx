@@ -1,6 +1,6 @@
 "use client";
 
-import { RGB, P, type Shout as Said } from "@/lib/engine";
+import { RGB, P, REQUEST_PAYS, type Shout as Said } from "@/lib/engine";
 
 // One landing, one chain. Each further pop in the same cascade steps up.
 export const CHAIN_NAME = ["Splash", "Double", "Triple", "Paintstorm"];
@@ -47,7 +47,10 @@ export default function Shout({ said, calm }: { said: Said; calm: boolean }) {
         ))}
       </div>
       <div className="shout-points">
-        +{said.points.toLocaleString()}{!blast && said.chain > 1 && <em>×{said.chain}</em>}
+        {said.points > 0 && <>
+          +{said.points.toLocaleString()}{!blast && said.chain > 1 && <em>×{said.chain}</em>}
+          {said.request && <em>×{REQUEST_PAYS} asked for</em>}
+        </>}
       </div>
     </div>
   );

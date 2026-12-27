@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GAME_NAME, IS_NATIVE, isIPad, pageHref } from "@/lib/brand";
-import { COLS, ROWS, B, CLEAR_ANIM, FALL_BASE, Engine, P, RGB, COLOR_NAMES, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
+import { COLS, ROWS, B, CLEAR_ANIM, FALL_BASE, Engine, P, RGB, COLOR_NAMES, DIFFICULTY, REQUEST_PAYS, type Difficulty, type EngineOpts, type Piece, type Shout as Said } from "@/lib/engine";
 import { createPixiRenderer, type PaintRenderer } from "@/lib/pixiRenderer";
 import { haptic, setHaptics } from "@/lib/haptics";
 import Paywall from "@/components/Paywall";
@@ -31,7 +31,17 @@ type EndKind = "win" | "lose" | "full" | "end";
 interface Setup {
   mode: Mode;
   puzzle?: PuzzleDef;
+  difficulty?: Difficulty; // only on the modes that offer a choice
 }
+
+/** Daily has to be the same for everyone, and each puzzle is tuned by hand. */
+const hasDifficulty = (mode: Mode) => mode !== "daily" && mode !== "puzzle";
+
+const DIFFICULTY_BLURB: Record<Difficulty, string> = {
+  easy: "slower, pops sooner, half points",
+  normal: "the classic pour",
+  hard: "faster, bigger pops, double points",
+};
 
 function rainbow(t: number): [number, number, number] {
   const h = (t % 360) / 60;
@@ -46,7 +56,7 @@ function engineOpts(setup: Setup): EngineOpts {
   switch (setup.mode) {
     case "classic": return { ramp: true, baseSpeed: FALL_BASE * 0.8 };
     case "levels": return { levels: true, baseSpeed: FALL_BASE * 0.85 };
-    case "zen": return { zen: true, baseSpeed: FALL_BASE * 0.8 };
+    case "zen": return { zen: true, requests: true, baseSpeed: FALL_BASE * 0.8 };
     case "rush": return { ramp: true, baseSpeed: FALL_BASE * 2.2 };
     case "daily": return { ramp: true, seed: dailySeed() };
     case "puzzle": {
@@ -58,6 +68,10 @@ function engineOpts(setup: Setup): EngineOpts {
     }
   }
 }
+
+const runName = (setup: Setup) =>
+  setup.puzzle?.name ?? MODE_LABEL[setup.mode]
+    + (setup.difficulty && setup.difficulty !== "normal" ? `, ${DIFFICULTY[setup.difficulty].name}` : "");
 
 const MODE_LABEL: Record<Mode, string> = {
   classic: "Classic", levels: "Levels", zen: "Zen", rush: "Rush",
@@ -148,6 +162,7 @@ export default function PaintrisGame() {
     piecesLeft: null as number | null,
     flooding: false,
     level: 0, levelPct: 0,
+    request: 0, requestsDone: 0, idle: false,
     progress: [] as { color: number; pct: number; target: number }[],
   };
   const [hud, setHud] = useState(emptyHud);
@@ -287,10 +302,11 @@ export default function PaintrisGame() {
    *  online leaderboard can hook in here. */
   const saveRun = (key: string, score: number, name: string) => {
     if (score <= 0) return;
+    const { difficulty } = setupRef.current;
     updateSave((prev) => ({
       ...prev,
       best: { ...prev.best, [key]: Math.max(prev.best[key] ?? 0, score) },
-      scores: { ...prev.scores, [key]: withScore(prev.scores[key], { name, score, at: Date.now() }) },
+      scores: { ...prev.scores, [key]: withScore(prev.scores[key], { name, score, at: Date.now(), difficulty }) },
     }));
   };
 
@@ -350,13 +366,14 @@ export default function PaintrisGame() {
       { duration: down ? 180 : 260 + size * 22, easing: "ease-out" });
   };
 
-  const startGame = (setup: Setup) => {
-    if (locked("modes", setup.mode)) return setPaywall(true);
+  const startGame = (chosen: Setup) => {
+    if (locked("modes", chosen.mode)) return setPaywall(true);
+    const setup = { ...chosen, difficulty: hasDifficulty(chosen.mode) ? save.difficulty : undefined };
     sfxRef.current.ensure();
     setupRef.current = setup;
     // the phone's own Reduce Motion counts as Calm motion: no freezes, softer
     // flashes, fewer sparks
-    const e = new Engine({ ...engineOpts(setup), calm: save.reducedMotion || osCalm() });
+    const e = new Engine({ ...engineOpts(setup), difficulty: setup.difficulty, calm: save.reducedMotion || osCalm() });
     e.onEvent = (ev, n) => {
       // Impact in proportion: a set-down is quiet, a slam lands with weight,
       // and pops grow from a tap to a jolt as the chain climbs.
@@ -522,15 +539,22 @@ export default function PaintrisGame() {
     // flowing when the window is occluded and the browser throttles
     // animation frames. The engine regulates its own 60Hz internally.
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    // Several frames can pass in one step on a slow phone, so this counts
+    // frames since the last update: waiting to land on an exact multiple of
+    // ten could skip every one of them and leave the score frozen.
+    let shownFor: Engine | null = null, shownAt = 0;
     const sim = setInterval(() => {
       const e = engineRef.current;
       if (!e || pausedRef.current) return;
       e.step();
-      if (e.frame % 10 === 0) {
+      if (e !== shownFor || e.frame - shownAt >= 10) {
+        shownFor = e;
+        shownAt = e.frame;
         setHud({
           score: e.score, shout: e.shout, bomb: e.bombNext || e.piece?.color === P.Bomb,
           piecesLeft: e.piecesLeft, flooding: e.flooding, progress: e.progress,
           level: e.opts.levels ? e.level : 0,
+          request: e.request, requestsDone: e.requestsDone, idle: e.idle,
           levelPct: e.opts.levels
             ? Math.max(0, Math.min(100, ((e.score - e.levelFrom) / (e.levelAt - e.levelFrom)) * 100))
             : 0,
@@ -781,7 +805,7 @@ export default function PaintrisGame() {
       window.removeEventListener("keyup", up);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen]);
+  }, [screen, save.difficulty]);
 
   // App only: swipe in from the left edge to go back, as everywhere on iPhone.
   const swipeBack = IS_NATIVE && !paywall && ["themes", "puzzles", "settings", "scores", "rules"].includes(screen);
@@ -838,6 +862,22 @@ export default function PaintrisGame() {
 
   const playing = screen === "play";
   const setup = setupRef.current;
+  // the guide describes the run in hand, or what the menu is set to
+  const guideDifficulty = playing ? setup.difficulty ?? "normal" : save.difficulty;
+
+  const difficultyPicker = (
+    <div className="difficulty">
+      <div className="periods" role="radiogroup" aria-label="Difficulty">
+        {(Object.keys(DIFFICULTY) as Difficulty[]).map((id) => (
+          <button key={id} role="radio" aria-checked={save.difficulty === id} className={save.difficulty === id ? "on" : ""}
+            onClick={() => { haptic("light"); updateSave((prev) => ({ ...prev, difficulty: id })); }}>
+            {DIFFICULTY[id].name}
+          </button>
+        ))}
+      </div>
+      <small>{DIFFICULTY_BLURB[save.difficulty]}</small>
+    </div>
+  );
 
   // One list of controls, used everywhere the controls are explained. The
   // app is played by touch, so it describes gestures instead of keys.
@@ -975,7 +1015,7 @@ export default function PaintrisGame() {
   return (
     <div
       className={`wrap${theme.light ? " light" : ""}${playing ? "" : " menus"}${
-        playing && (hud.piecesLeft != null || hud.level > 0) ? " extra" : ""}${playing && paused ? " paused" : ""}${save.touchButtons ? " with-buttons" : ""}`}
+        playing && (hud.piecesLeft != null || hud.level > 0 || setup.mode === "zen") ? " extra" : ""}${playing && paused ? " paused" : ""}${save.touchButtons ? " with-buttons" : ""}`}
       {...(IS_NATIVE ? gestures : {})}
       style={{
         background: theme.page, color: theme.ink,
@@ -1002,7 +1042,7 @@ export default function PaintrisGame() {
               <div className="pause-main">
                 <div className="pause-head">
                   <h1 className="title small">Paused</h1>
-                  <p><span>{setup.mode === "puzzle" && setup.puzzle ? setup.puzzle.name : MODE_LABEL[setup.mode]}</span>
+                  <p><span>{runName(setup)}</span>
                     <b>{hud.score.toLocaleString()}</b></p>
                 </div>
                 <button className="play pause-resume" onClick={resume}><Icon name="play" />Resume</button>
@@ -1031,7 +1071,7 @@ export default function PaintrisGame() {
                     <>
                       {!IS_NATIVE && <p className="rule-note">On a phone, use the buttons below the board.</p>}
                       {controlsList}
-                      <ScoringGuide />
+                      <ScoringGuide difficulty={guideDifficulty} />
                     </>
                   ) : (
                     <div className="settings-list">{audioSwitch}{IS_NATIVE && touchSettings}{soundPacks}</div>
@@ -1042,9 +1082,11 @@ export default function PaintrisGame() {
           </div>
         )}
 
-        {playing && !paused && hud.bomb && <div className="flooding bomb-note">Paint bomb! Aim for the tallest stack</div>}
+        {playing && !paused && hud.idle && <div className="flooding idle-note" role="status">Points are paused. Move a piece to carry on</div>}
 
-        {playing && !paused && !hud.bomb && hud.flooding && (
+        {playing && !paused && !hud.idle && hud.bomb && <div className="flooding bomb-note">Paint bomb! Aim for the tallest stack</div>}
+
+        {playing && !paused && !hud.idle && !hud.bomb && hud.flooding && (
           <div className="flooding">The paint is running, so patches pop sooner</div>
         )}
 
@@ -1063,6 +1105,7 @@ export default function PaintrisGame() {
               {titleWord}
               <p className="tag">blocks made of wet paint</p>
             </div>
+            {difficultyPicker}
             <div className="tiles">
               {[...MODE_CHIPS.map(([mode, blurb, color]) => ({
                 name: MODE_LABEL[mode], color, shut: locked("modes", mode),
@@ -1093,6 +1136,7 @@ export default function PaintrisGame() {
           <div className="overlay" style={{ background: theme.overlay }}>
             {titleWord}
             <p className="tag">blocks made of wet paint</p>
+            {difficultyPicker}
             <div className="menu-modes">
               {MODE_CHIPS.map(([mode, blurb, color, no]) => {
                 const key = mode === "daily" ? dailyKey() : mode;
@@ -1270,7 +1314,7 @@ export default function PaintrisGame() {
           <div className="overlay" style={{ background: screenBg }}>
             {heading("How to play")}
             {IS_NATIVE && <div className="rules-sheet">{controlsList}</div>}
-            <ScoringGuide />
+            <ScoringGuide difficulty={guideDifficulty} />
             {backButton}
           </div>
         )}
@@ -1305,7 +1349,7 @@ export default function PaintrisGame() {
                   {rows.map((row, i) => (
                     <li key={i} style={{ ["--dot" as string]: color, ["--w" as string]: `${Math.max(12, (row.score / most) * 100)}%`, animationDelay: `${i * 0.05}s` }}>
                       <span className="rank">{i + 1}</span>
-                      <span className="who">{row.name}</span>
+                      <span className="who">{row.name}{row.difficulty && row.difficulty !== "normal" && <small>{DIFFICULTY[row.difficulty].name}</small>}</span>
                       <span className="pts">{row.score.toLocaleString()}</span>
                     </li>
                   ))}
@@ -1387,7 +1431,7 @@ export default function PaintrisGame() {
         {IS_NATIVE ? (
           <div className="hud">
             <div className="stat hud-score">
-              <label>{MODE_LABEL[setup.mode]}</label>
+              <label>{setup.puzzle ? MODE_LABEL.puzzle : runName(setup)}</label>
               <div className="val" {...kick}>{hud.score.toLocaleString()}</div>
             </div>
             <div className="slot" aria-label="Next piece">
@@ -1403,7 +1447,7 @@ export default function PaintrisGame() {
           </div>
         ) : (<>
         <div className="stat">
-          <label>{playing || screen === "over" ? MODE_LABEL[setup.mode] : "Score"}</label>
+          <label>{playing || screen === "over" ? (setup.puzzle ? MODE_LABEL.puzzle : runName(setup)) : "Score"}</label>
           <div className="val" {...kick}>{hud.score.toLocaleString()}</div>
         </div>
         <div className="previews">
@@ -1441,6 +1485,13 @@ export default function PaintrisGame() {
             </div>
           </div>
         )}
+        {playing && setup.mode === "zen" && hud.request > 0 && (
+          <div className="stat request-stat">
+            <i style={{ background: `rgb(${RGB[hud.request].join(",")})` }} aria-hidden />
+            <span><b>Pop {COLOR_NAMES[hud.request]}</b> for ×{REQUEST_PAYS}</span>
+            <em>{hud.requestsDone} done</em>
+          </div>
+        )}
         {hud.piecesLeft != null && playing && (
           <div className="stat pieces-stat">
             <label>Pieces left</label>
@@ -1472,7 +1523,7 @@ export default function PaintrisGame() {
         <div className="box">
           <h3 className="box-title">How to score</h3>
 
-          <ScoringGuide />
+          <ScoringGuide difficulty={guideDifficulty} />
         </div>
         {/* movement on its own row, drop and hold below — easier to thumb */}
         {(!IS_NATIVE || save.touchButtons) && <div className="touch" inert={behind}>
