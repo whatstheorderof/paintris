@@ -32,6 +32,7 @@ interface Setup {
   mode: Mode;
   puzzle?: PuzzleDef;
   difficulty?: Difficulty; // only on the modes that offer a choice
+  day?: string; // the board a Daily counts for: the day it was started
 }
 
 /** Daily has to be the same for everyone, and each puzzle is tuned by hand. */
@@ -58,7 +59,7 @@ function engineOpts(setup: Setup): EngineOpts {
     case "levels": return { levels: true, baseSpeed: FALL_BASE * 0.85 };
     case "zen": return { zen: true, requests: true, baseSpeed: FALL_BASE * 0.8 };
     case "rush": return { ramp: true, baseSpeed: FALL_BASE * 2.2 };
-    case "daily": return { ramp: true, seed: dailySeed() };
+    case "daily": return { ramp: true, seed: dailySeed(), fixedPieces: true };
     case "puzzle": {
       const p = setup.puzzle!;
       return {
@@ -118,6 +119,9 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
     </svg>
   );
 }
+
+/** Paint drops a run earns, however it ended. */
+const dropsFor = (score: number) => Math.floor(score / 100);
 
 const osCalm = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -290,7 +294,7 @@ export default function PaintrisGame() {
   // tracks separately, since they're distinct challenges.
   const bestKey = (setup: Setup) =>
     setup.mode === "daily"
-      ? dailyKey()
+      ? setup.day ?? dailyKey()
       : setup.mode === "puzzle" && setup.puzzle
         ? `puzzle-${setup.puzzle.id}`
         : setup.mode;
@@ -324,7 +328,7 @@ export default function PaintrisGame() {
     const setup = setupRef.current;
     const puzzleId = setup.puzzle?.id;
     const firstClear = kind === "win" && puzzleId != null && !save.puzzlesDone.includes(puzzleId);
-    const earned = Math.floor(e.score / 100) + (firstClear ? 250 : 0);
+    const earned = dropsFor(e.score) + (firstClear ? 250 : 0);
     const key = bestKey(setup);
     const best = Math.max(save.best[key] ?? 0, e.score);
 
@@ -343,6 +347,7 @@ export default function PaintrisGame() {
       pendingKey.current = key;
       slotRef.current = 0;
       setSlot(0);
+      nameAt.current = performance.now();
       setScreen("name");
     } else {
       pendingKey.current = null;
@@ -368,7 +373,7 @@ export default function PaintrisGame() {
 
   const startGame = (chosen: Setup) => {
     if (locked("modes", chosen.mode)) return setPaywall(true);
-    const setup = { ...chosen, difficulty: hasDifficulty(chosen.mode) ? save.difficulty : undefined };
+    const setup = { ...chosen, difficulty: hasDifficulty(chosen.mode) ? save.difficulty : undefined, day: dailyKey() };
     sfxRef.current.ensure();
     setupRef.current = setup;
     // the phone's own Reduce Motion counts as Calm motion: no freezes, softer
@@ -418,6 +423,7 @@ export default function PaintrisGame() {
     if (!paused) return;
     setPauseView("main");
     setSureAgain(false);
+    engineRef.current?.releaseAll();
     // or a word cut short by the pause would play again on resume
     if (engineRef.current) engineRef.current.shout = null;
     setHud((h) => ({ ...h, shout: null }));
@@ -426,7 +432,11 @@ export default function PaintrisGame() {
   const startOver = () => {
     if (!sureAgain) return setSureAgain(true);
     const e = engineRef.current;
-    if (e) { e.finish(); saveRun(bestKey(setupRef.current), e.score, save.initials); }
+    if (e) {
+      e.finish();
+      saveRun(bestKey(setupRef.current), e.score, save.initials);
+      updateSave((prev) => ({ ...prev, drops: prev.drops + dropsFor(e.score) }));
+    }
     startGame(setupRef.current);
   };
 
@@ -486,6 +496,13 @@ export default function PaintrisGame() {
     }
     setScreen("over");
   };
+  // The key handler outlives a render, so it goes through these to act on the
+  // current save rather than the one it was set up with.
+  const startGameRef = useRef(startGame);
+  startGameRef.current = startGame;
+  const resumeRef = useRef(resume);
+  resumeRef.current = resume;
+  const nameAt = useRef(0); // when the initials screen came up
   const submitNameRef = useRef(submitName);
   submitNameRef.current = submitName;
 
@@ -749,43 +766,52 @@ export default function PaintrisGame() {
   // input
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
+      // Cmd+C, Ctrl+S and the like belong to the browser
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       const e = engineRef.current;
+      const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key; // Caps Lock
+      // Someone moving through the page with Tab presses the button they're
+      // on. The difficulty choice isn't one: Enter there still starts a game.
+      const onButton = !!(ev.target as Element | null)?.closest?.("button:not([role=radio]), a");
       if (screen === "menu") {
         // the app can have the welcome or unlock screen open over the menu
-        if (ev.key === "Enter" && !IS_NATIVE) startGame({ mode: "classic" });
+        if (ev.key === "Enter" && !ev.repeat && !onButton && !IS_NATIVE) startGameRef.current({ mode: "classic" });
         return;
       }
       if (screen === "name") {
-        if (ev.key === "Enter") { submitNameRef.current(); return; }
+        // the last presses of the run shouldn't type over the initials
+        if (performance.now() - nameAt.current < 700) { ev.preventDefault(); return; }
+        if (ev.key === "Enter" && ev.repeat) return;
+        if (ev.key === "Enter") { ev.preventDefault(); submitNameRef.current(); return; }
         if (ev.key === "ArrowUp") { ev.preventDefault(); bumpLetter(slotRef.current, 1); return; }
         if (ev.key === "ArrowDown") { ev.preventDefault(); bumpLetter(slotRef.current, -1); return; }
         if (ev.key === "ArrowLeft") { gotoSlot(slotRef.current - 1); return; }
         if (ev.key === "ArrowRight") { gotoSlot(slotRef.current + 1); return; }
         if (ev.key === "Backspace") { ev.preventDefault(); gotoSlot(slotRef.current - 1); return; }
         const ch = ev.key.toUpperCase();
-        if (ch.length === 1 && ALPHABET.includes(ch)) typeLetter(ch);
+        if (ch.length === 1 && ALPHABET.includes(ch)) { ev.preventDefault(); typeLetter(ch); }
         return;
       }
       if (screen === "over") {
-        if (ev.key === "Enter") startGame(setupRef.current);
+        if (ev.key === "Enter" && !ev.repeat && !onButton) startGameRef.current(setupRef.current);
         return;
       }
       if (screen !== "play" || !e) return;
       // while paused, the only thing the keyboard does is un-pause
       if (pausedRef.current) {
-        if (ev.key === "Enter" || ev.key === " " || ev.key === "Escape") {
+        if (ev.key === "Escape" || (!onButton && !ev.repeat && (ev.key === "Enter" || ev.key === " "))) {
           ev.preventDefault();
-          resume();
+          resumeRef.current();
         }
         return;
       }
       // ignore the OS key-repeat; the engine runs its own auto-repeat
-      if (ev.key === "ArrowLeft" || ev.key === "a") { if (!ev.repeat) e.press(-1); }
-      else if (ev.key === "ArrowRight" || ev.key === "d") { if (!ev.repeat) e.press(1); }
-      else if ((ev.key === "ArrowUp" || ev.key === "w" || ev.key === "x") && !ev.repeat) e.rotate();
-      else if (ev.key === "ArrowDown" || ev.key === "s") e.softDrop = true;
-      else if (ev.key === " " && !ev.repeat) { ev.preventDefault(); e.hardDrop(); }
-      else if ((ev.key === "c" || ev.key === "C" || ev.key === "Shift") && !ev.repeat) e.hold();
+      if (ev.key === "ArrowLeft" || key === "a") { if (!ev.repeat) e.press(-1); }
+      else if (ev.key === "ArrowRight" || key === "d") { if (!ev.repeat) e.press(1); }
+      else if ((ev.key === "ArrowUp" || key === "w" || key === "x") && !ev.repeat) e.rotate();
+      else if (ev.key === "ArrowDown" || key === "s") e.softDrop = true;
+      else if (ev.key === " ") { ev.preventDefault(); if (!ev.repeat) e.hardDrop(); }
+      else if ((key === "c" || ev.key === "Shift") && !ev.repeat) e.hold();
       else if (ev.key === "Escape") {
         if (IS_NATIVE) pause(); // an iPad keyboard shouldn't end a run in one press
         else endGameRef.current("end");
@@ -793,10 +819,11 @@ export default function PaintrisGame() {
     };
     const up = (ev: KeyboardEvent) => {
       const e = engineRef.current;
+      const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
       if (!e) return;
-      if (ev.key === "ArrowDown" || ev.key === "s") e.softDrop = false;
-      else if (ev.key === "ArrowLeft" || ev.key === "a") e.release(-1);
-      else if (ev.key === "ArrowRight" || ev.key === "d") e.release(1);
+      if (ev.key === "ArrowDown" || key === "s") e.softDrop = false;
+      else if (ev.key === "ArrowLeft" || key === "a") e.release(-1);
+      else if (ev.key === "ArrowRight" || key === "d") e.release(1);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -804,8 +831,7 @@ export default function PaintrisGame() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, save.difficulty]);
+  }, [screen]);
 
   // App only: swipe in from the left edge to go back, as everywhere on iPhone.
   const swipeBack = IS_NATIVE && !paywall && ["themes", "puzzles", "settings", "scores", "rules"].includes(screen);
@@ -879,6 +905,14 @@ export default function PaintrisGame() {
     </div>
   );
 
+  // Which game this is, in its own paint, so it can't be mistaken for another.
+  const modeName = (
+    <label className="mode-name">
+      <i aria-hidden style={{ background: MODE_CHIPS.find(([m]) => m === setup.mode)?.[2] ?? "#9b4fd6" }} />
+      {setup.puzzle ? MODE_LABEL.puzzle : runName(setup)}
+    </label>
+  );
+
   // One list of controls, used everywhere the controls are explained. The
   // app is played by touch, so it describes gestures instead of keys.
   const controlsList = IS_NATIVE ? (
@@ -926,11 +960,10 @@ export default function PaintrisGame() {
     </>
   );
 
-  // The app has a back button at the top left, where iPhone players expect it.
   // Canvas can be opened from Settings, and Scores from the end of a game, so
   // there Back returns to where you came from.
   const backToMenu = () => {
-    setScreen(IS_NATIVE ? backTo.current : "menu");
+    setScreen(backTo.current);
     backTo.current = "menu";
   };
   backRef.current = backToMenu;
@@ -1082,7 +1115,7 @@ export default function PaintrisGame() {
           </div>
         )}
 
-        {playing && !paused && hud.idle && <div className="flooding idle-note" role="status">Points are paused. Move a piece to carry on</div>}
+        {playing && !paused && hud.idle && <div className="flooding idle-note" role="status">{setup.mode === "zen" ? "Zen never ends, but points are paused. Move a piece to carry on" : "Points are paused. Move a piece to carry on"}</div>}
 
         {playing && !paused && !hud.idle && hud.bomb && <div className="flooding bomb-note">Paint bomb! Aim for the tallest stack</div>}
 
@@ -1431,7 +1464,7 @@ export default function PaintrisGame() {
         {IS_NATIVE ? (
           <div className="hud">
             <div className="stat hud-score">
-              <label>{setup.puzzle ? MODE_LABEL.puzzle : runName(setup)}</label>
+              {modeName}
               <div className="val" {...kick}>{hud.score.toLocaleString()}</div>
             </div>
             <div className="slot" aria-label="Next piece">
@@ -1447,7 +1480,7 @@ export default function PaintrisGame() {
           </div>
         ) : (<>
         <div className="stat">
-          <label>{playing || screen === "over" ? (setup.puzzle ? MODE_LABEL.puzzle : runName(setup)) : "Score"}</label>
+          {playing || screen === "over" ? modeName : <label>Score</label>}
           <div className="val" {...kick}>{hud.score.toLocaleString()}</div>
         </div>
         <div className="previews">

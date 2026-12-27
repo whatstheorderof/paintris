@@ -178,6 +178,10 @@ export const DIFFICULTY: Record<Difficulty, {
 
 export interface EngineOpts {
   seed?: number;
+  /** Deal pieces from their own seeded stream, so everyone with this seed gets
+   *  the same ones. The paint draws on the main stream every frame, which made
+   *  the pieces depend on how long you took and where you put things. */
+  fixedPieces?: boolean;
   difficulty?: Difficulty;
   /** Ask for one colour at a time; popping it pays REQUEST_PAYS times over.
    *  Gives Zen something to aim for without any way to lose. */
@@ -335,7 +339,7 @@ export class Engine {
   request = 0; // colour asked for right now, 0 for none
   requestsDone = 0;
   moveDir = 0; // -1 | 0 | 1, held horizontal movement
-  private heldDir = 0;
+  private pressed: (-1 | 1)[] = []; // directions held down, latest last
   private dasFrames = 0;
   private lockFrames = 0;
   private lockResets = 0;
@@ -354,6 +358,7 @@ export class Engine {
   onEvent: (e: EngineEvent, n?: number) => void = () => {};
 
   private rnd: () => number;
+  private pieceRnd: () => number;
   readonly opts: EngineOpts;
   private mixRate = 0.005;
   private stir = false;
@@ -365,6 +370,7 @@ export class Engine {
     this.opts = opts;
     this.tuning = DIFFICULTY[opts.difficulty ?? "normal"];
     this.rnd = mulberry32(opts.seed ?? (Math.random() * 2 ** 32) | 0);
+    this.pieceRnd = opts.fixedPieces && opts.seed != null ? mulberry32(opts.seed) : this.rnd;
     // Stirring is on by default. Without it, blending only ever happens along
     // the seam between two colours and the new colour then separates them, so
     // mixed paint stayed as thin bands that never grew big enough to pop —
@@ -389,9 +395,10 @@ export class Engine {
     return this.gameOver || this.won;
   }
 
-  /** Nobody has touched the last few pieces, so nothing is scoring. */
+  /** Nobody has touched the last few pieces, so nothing is scoring. A puzzle
+   *  scores only at the finish, so there it has nothing to pause. */
   get idle(): boolean {
-    return this.untouched >= IDLE_PIECES;
+    return !this.opts.noClears && this.untouched >= IDLE_PIECES;
   }
 
   private steer() {
@@ -414,15 +421,15 @@ export class Engine {
   }
 
   private makePiece(): Piece {
-    const shape = SHAPES[(this.rnd() * SHAPES.length) | 0];
-    const r = this.rnd();
+    const shape = SHAPES[(this.pieceRnd() * SHAPES.length) | 0];
+    const r = this.pieceRnd();
     let color: number;
     const base = [P.Red, P.Blue, P.Yellow, P.Green, P.Purple, P.Orange];
     const pool = this.opts.palette;
     if (pool && pool.length) {
-      color = pool[(this.rnd() * pool.length) | 0];
+      color = pool[(this.pieceRnd() * pool.length) | 0];
     } else if (this.opts.plainPieces) {
-      color = r < 0.1 ? P.Black : base[(this.rnd() * base.length) | 0];
+      color = r < 0.1 ? P.Black : base[(this.pieceRnd() * base.length) | 0];
     } else if (r < 0.025) color = P.Rainbow;
     else if (r < 0.05) color = P.Explosive;
     else if (r < 0.075) color = P.Metallic;
@@ -432,7 +439,7 @@ export class Engine {
     else if (r < 0.175) color = P.Hot;
     else if (r < 0.2) color = P.Mirror;
     else if (r < 0.27) color = P.Black;
-    else color = base[(this.rnd() * base.length) | 0];
+    else color = base[(this.pieceRnd() * base.length) | 0];
     return { blocks: shape.map((b) => [...b] as [number, number]), color, x: 0, y: 0 };
   }
 
@@ -574,8 +581,8 @@ export class Engine {
   /** Begin moving. Steps once straight away so a quick tap always registers,
    *  however briefly the button was down. */
   press(dir: -1 | 1) {
+    this.pressed = [...this.pressed.filter((d) => d !== dir), dir];
     this.moveDir = dir;
-    this.heldDir = dir;
     this.dasFrames = DAS_DELAY;
     if (this.ended) return;
     this.steer();
@@ -583,10 +590,20 @@ export class Engine {
   }
 
   release(dir: -1 | 1) {
+    this.pressed = this.pressed.filter((d) => d !== dir);
     if (this.moveDir === dir) {
-      this.moveDir = 0;
-      this.heldDir = 0;
+      // letting go of one side carries on with the other if it's still down
+      this.moveDir = this.pressed.at(-1) ?? 0;
+      this.dasFrames = DAS_DELAY;
     }
+  }
+
+  /** Let go of everything. A key or button lifted while the game is paused or
+   *  out of focus is never reported, and would stay held down on return. */
+  releaseAll() {
+    this.pressed = [];
+    this.moveDir = 0;
+    this.softDrop = false;
   }
 
   /** One step sideways for a finger dragging the piece. False when a wall or
@@ -743,7 +760,8 @@ export class Engine {
         const d2 = dx * dx + dy * dy;
         if (d2 > r * r || d2 === 0) continue;
         const c = this.grid[y * COLS + x];
-        if (c === P.Empty || c === P.Metallic || c === P.Frozen) continue;
+        // popping paint stays where its countdown is
+        if (c === P.Empty || c === P.Metallic || c === P.Frozen || this.clearing[y * COLS + x]) continue;
         cells.push([x, y, d2]);
       }
     }
@@ -773,7 +791,9 @@ export class Engine {
         const dy = y - cy;
         if (dx * dx + dy * dy <= BOOM_RADIUS * BOOM_RADIUS) {
           const i = y * COLS + x;
-          if (this.grid[i] !== P.Metallic) this.grid[i] = P.Empty;
+          if (this.grid[i] === P.Metallic) continue;
+          this.grid[i] = P.Empty;
+          this.clearing[i] = 0; // or it would erase the next paint to land here
         }
       }
     }
@@ -1101,7 +1121,7 @@ export class Engine {
             if (!(d === 1 && x === COLS - 1) && !(d === -1 && x === 0) && j >= 0 && j < g.length) {
               const t = g[j];
               if (t === P.Frozen) g[j] = P.Blue; // melts ice instantly
-              else if (t !== P.Empty && t !== P.Hot && t !== P.Metallic) {
+              else if (t !== P.Empty && t !== P.Hot && t !== P.Metallic && !this.clearing[j]) {
                 g[j] = P.Empty;
                 if (this.rnd() < 0.1) this.burstSparks(x, y, P.Hot, 1);
               }
@@ -1258,6 +1278,9 @@ export class Engine {
         biggest = zone.slice();
         biggestColor = c0;
       }
+      // Rainbow joins any colour, so a patch that didn't pop leaves it free
+      // for the next one that touches it.
+      for (const i of zone) if (g[i] === P.Rainbow) seen[i] = 0;
     }
 
     // Nothing could pop on a drowning canvas — shed the largest zone anyway

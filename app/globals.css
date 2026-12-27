@@ -1075,3 +1075,52 @@ kbd {
 .val[data-kick] { animation: score-kick .38s cubic-bezier(.2, 1.6, .4, 1); transform-origin: left center; }
 @keyframes score-kick { 0% { transform: scale(1); } 30% { transform: scale(1.16); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .val[data-kick] { animation: none; } }
+
+/* The mode being played, with a dab of the paint it has on the menu. */
+.stat .mode-name { display: flex; align-items: center; gap: 6px; font-size: 13px; letter-spacing: 0; text-transform: none; opacity: 0.95; }
+.mode-name i { width: 10px; height: 10px; flex: none; border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%; }
+
+/* Touch screens wider than a phone held upright (website only: the app has
+   its own layouts). The thumb buttons used to sit under the scoring guide,
+   far below the bottom of the screen. */
+@media (min-width: 641px) {
+  html:not(.native) .touch { order: 1; }
+  html:not(.native) .panel .box { order: 2; }
+  html:not(.native) .wrap.menus .touch { display: none; }
+}
+
+/* A phone on its side: the board on the left, everything else beside it, and
+   the menus across the whole screen instead of inside the narrow board. */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  html:not(.native) .wrap {
+    flex-direction: row; align-items: center; justify-content: center; gap: 24px;
+    height: 100dvh; min-height: 0;
+    padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  html:not(.native) .wrap .board canvas { height: calc(100dvh - 20px - env(safe-area-inset-bottom)) !important; width: auto !important; max-width: none; }
+  html:not(.native) .wrap .panel {
+    width: min(340px, 52vw); max-height: 100%; overflow: visible;
+    flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 12px;
+  }
+  html:not(.native) .panel .box, html:not(.native) .end-only-wide, html:not(.native) .sound-btn, html:not(.native) .wrap.menus .panel { display: none; }
+  html:not(.native) .panel > :is(.level-stat, .request-stat) { flex: 1 1 100%; }
+  html:not(.native) .panel > .targets { flex: 1 1 0; flex-direction: row; gap: 10px; align-self: center; }
+  html:not(.native) .targets .target { flex: 1; }
+  html:not(.native) .stat .val { font-size: 26px; }
+  html:not(.native) .pieces-stat .val { font-size: 20px; }
+  html:not(.native) .previews { gap: 14px; }
+  html:not(.native) .touch { order: 4; width: 100%; }
+  html:not(.native) .overlay {
+    position: fixed; z-index: 10; gap: 10px;
+    padding: 14px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
+  }
+  html:not(.native) .wrap:is(.menus, .paused) .board { z-index: 10; }
+  html:not(.native) .menu-modes { grid-template-columns: repeat(3, 1fr); max-width: 560px; }
+  html:not(.native) .menu-modes.puzzle-list { grid-template-columns: repeat(2, 1fr); }
+  html:not(.native) .title:not(.small) { font-size: 40px; padding-bottom: 8px; }
+  html:not(.native) .overlay > * { flex-shrink: 0; }
+  html:not(.native) .pause-main { max-width: 560px; gap: 10px; }
+  html:not(.native) .pause-tiles { grid-template-columns: repeat(4, 1fr); }
+  html:not(.native) .paused-overlay .pause-panel { max-height: none; max-width: 460px; }
+  html:not(.native) .credit { position: static; }
+}
